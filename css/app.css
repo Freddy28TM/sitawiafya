@@ -97,3 +97,4 @@ nav a[aria-current]{color:var(--teal);font-weight:700}nav a[aria-current] .icon{
 .warn{display:flex;gap:.8rem;align-items:center;background:#fdecea;border-radius:1rem;padding:.8rem 1rem;margin:1rem 0}.warn p{margin:0}.warn .icon{color:#b3261e;flex:none}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin:1rem 0}.stats div{background:var(--mint);border-radius:1rem;padding:1rem;text-align:center}.stats b{display:block;font-size:2rem;color:var(--teal)}
 @media(min-width:48rem){.stats{grid-template-columns:repeat(4,1fr)}}
+.reach{padding:.9rem .8rem;gap:.7rem}.reach span span{font-size:.95rem}

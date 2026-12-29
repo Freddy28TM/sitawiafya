@@ -56,6 +56,7 @@ try {
   ok(await js(`!document.querySelector('#notice').hidden && document.cookie===''`), 'privacy notice shows and no cookie is set');
   await js(`[...document.querySelectorAll('#notice button')][0].click()`); ok(await js(`document.querySelector('#notice').hidden && localStorage.getItem('sitawiafya').includes('noticed')`), 'privacy notice stays closed after OK');
   for (const r of ['privacy', 'terms', 'contact', 'partners']) { await go(r); ok(await js(`document.querySelector('main h1').textContent.length>5&&document.querySelectorAll('#footer a').length===5`), 'page opens: ' + r); await shot(r); }
+  await go('contact'); ok(await js(`['mailto:','tel:+254','https://www.instagram.com/'].every(p=>[...document.querySelectorAll('.reach')].some(a=>(a.getAttribute('href')||'').startsWith(p)))`), 'email, phone and Instagram links are on the contact page');
   await go('welcome');
   await click('Open the app'); await until(text('What to do next'), 'home opens');
   await js(`location.hash='';location.reload()`); await sleep(500); await until(text('What to do next'), 'next visit goes straight to home');
