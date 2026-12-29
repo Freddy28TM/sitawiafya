@@ -3,7 +3,7 @@
 export const CONTACT = {
   email: 'freddymaina2812@gmail.com',
   phone: '0799 854 584',
-  whatsapp: '',
+  whatsapp: '0799 854 584',
   facebook: '',
   facebookName: 'Fredii Maish',
   instagram: 'https://www.instagram.com/fredrick56409/',

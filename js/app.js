@@ -611,7 +611,7 @@ function contact() {
     h('div', { class: 'reaches' },
       c.email && item('mail', 'mailto:' + c.email + '?subject=sitawiAfya', 'Email', c.email),
       c.phone && item('phone', 'tel:+' + intl(c.phone), 'Phone', c.phone),
-      c.whatsapp && item('chat', 'https://wa.me/' + intl(c.whatsapp), 'WhatsApp', c.whatsapp, true),
+      c.whatsapp && item('chat', 'https://wa.me/' + intl(c.whatsapp), h('span', { translate: 'no' }, raw('WhatsApp')), c.whatsapp, true),
       social.map(([n, url]) => item('family', url, h('span', { translate: 'no' }, raw(n)), '@' + url.replace(/\/+$/, '').split('/').pop().replace(/^@/, ''), true)),
       c.facebookName && !c.facebook && h('div', { class: 'reach' }, icon('family'), h('span', {}, h('b', { translate: 'no' }, raw('Facebook')), h('span', { translate: 'no' }, raw(c.facebookName)))),
       item('chat', ISSUES, 'Report a mistake in public', 'GitHub', true)),
