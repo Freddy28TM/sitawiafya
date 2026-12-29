@@ -1,6 +1,6 @@
 export const UI = {
   en: {
-    home: 'Home', check: 'Check', learn: 'Learn', care: 'Care', mother: 'Mother & child', food: 'Food', house: 'Home safety', family: 'Family',
+    risks: 'Health picture', all: 'What you can do here', home: 'Home', check: 'Check', learn: 'Learn', care: 'Care', mother: 'Mother & child', food: 'Food', house: 'Home safety', family: 'Family',
     banner: 'Test version: not yet reviewed by a doctor or nurse. If you are worried about someone, go to a health facility.',
     intro: 'Health help for your family, even without internet.', next: 'What to do next', noTasks: 'Nothing is due. Add your family to get reminders here.',
     emergency: 'Someone is ill now', who: 'Who is ill?', signs: 'Select every sign you see', none: 'I checked, and none of these are present',
@@ -11,7 +11,7 @@ export const UI = {
     badAge: 'Enter an age from 2 to 59 months, or leave it empty.', badNumber: 'Check the numbers: breaths should be 1 to 150 and arm measurement 50 to 300 mm.',
   },
   sw: {
-    home: 'Mwanzo', check: 'Angalia', learn: 'Jifunze', care: 'Huduma', mother: 'Mama na mtoto', food: 'Chakula', house: 'Usalama wa nyumba', family: 'Familia',
+    risks: 'Hali ya afya', all: 'Unachoweza kufanya hapa', home: 'Mwanzo', check: 'Angalia', learn: 'Jifunze', care: 'Huduma', mother: 'Mama na mtoto', food: 'Chakula', house: 'Usalama wa nyumba', family: 'Familia',
     banner: 'Toleo la majaribio: bado halijakaguliwa na daktari wala muuguzi. Ukiwa na wasiwasi kuhusu mtu yeyote, nenda kituo cha afya.',
     intro: 'Msaada wa afya kwa familia yako, hata bila intaneti.', next: 'Cha kufanya sasa', noTasks: 'Hakuna cha kufanya kwa sasa. Ongeza familia yako ili upate vikumbusho hapa.',
     emergency: 'Kuna mgonjwa sasa', who: 'Nani ni mgonjwa?', signs: 'Chagua kila dalili unayoiona', none: 'Nimeangalia, hakuna dalili hata moja kati ya hizi',

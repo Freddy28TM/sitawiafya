@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const shots = process.argv[2];
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const server = createServer(async (q, r) => {
   // Served from a sub-folder, exactly as GitHub Pages does. Anything outside it is a 404.
   const full = normalize(new URL(q.url, 'http://x').pathname);
@@ -60,7 +60,7 @@ try {
   await click('Add to family'); await until(text('Enter a name'), 'empty name is refused');
   const add = async (n, k, f, v) => { await set('#name', n); await set('#kind', k); if (f) await set(f, v); await click('Add to family'); await until(text(n), 'added ' + n); };
   await add('Baba', 'man'); await add('<img src=x onerror=alert(1)>', 'pregnant', '#due', day(100)); await add('Juma', 'child', '#birth', day(-900));
-  ok(await js(`!document.querySelector('main img')`), 'typed HTML stays plain text');
+  ok(await js(`!document.querySelector('main img[src="x"]')`), 'typed HTML stays plain text');
   await shot('family');
 
   await go(''); await until(text('Juma: measure'), 'home shows reminders'); await shot('home');
@@ -96,15 +96,19 @@ try {
   await go('house'); await js(`document.querySelector('input[name=water][value=no]').click()`); await until(text('Treat drinking water'), 'home check gives a fix'); await shot('house');
   await go('learn'); await click('False'); await until(text('Correct.'), 'claim answer explained'); await shot('learn');
 
-  for (const r of ['', 'check', 'learn', 'care', 'mother', 'food', 'house', 'family']) { await go(r); ok(await js('document.documentElement.scrollWidth<=innerWidth'), 'no sideways scroll: ' + (r || 'home')); }
+  for (const r of ['', 'check', 'learn', 'care', 'mother', 'food', 'house', 'family', 'risks']) { await go(r); ok(await js('document.documentElement.scrollWidth<=innerWidth'), 'no sideways scroll: ' + (r || 'home')); }
+  await go('risks'); await until(text('About 75 cases a year for every 1,000 people at risk in Kenya (2025)'), 'health picture shows the WHO malaria figure');
+  ok(await js(`document.querySelector('main .claims li').innerText.includes('Start here')`), 'a gap at home comes first'); await shot('risks');
+  for (const r of ['', 'learn', 'care', 'mother', 'food', 'house', 'family', 'risks']) { await go(r); await until(`[...document.querySelectorAll('main img')].length&&[...document.querySelectorAll('main img')].every(i=>i.complete&&i.naturalWidth)`, 'photos load: ' + (r || 'home')); }
+  ok(await js(`document.fonts.check('16px Figtree')`), 'font loads');
   await go('check'); await click('Kiswahili'); await until(text('Nani ni mgonjwa?'), 'Swahili works'); await shot('swahili');
 
   // Visit every screen in both languages and list any text that did not change.
   const words = async (lang) => {
     if (await js('document.documentElement.lang') !== lang) await js(`document.querySelector('#lang').click()`);
     const seen = new Set();
-    const grab = async () => { for (const x of await js(`(()=>{const o=[],w=document.createTreeWalker(document.querySelector('main'),4);while(w.nextNode()){const e=w.currentNode.parentElement;if(!e.closest('#region,#priceregion,#country,textarea'))o.push(w.currentNode.data.trim())}document.querySelectorAll('main [placeholder]').forEach(e=>o.push(e.placeholder));const a=document.querySelector('main textarea');if(a)o.push(...a.value.split('\\n'));return o})()`)) if (/[a-z]{3}/i.test(x)) seen.add(x); };
-    for (const r of ['', 'check', 'learn', 'mother', 'house', 'family', 'care', 'food']) {
+    const grab = async () => { for (const x of await js(`(()=>{const o=[],w=document.createTreeWalker(document.querySelector('main'),4);while(w.nextNode()){const e=w.currentNode.parentElement;if(!e.closest('#region,#priceregion,#country,textarea,[translate=no]'))o.push(w.currentNode.data.trim())}document.querySelectorAll('main [placeholder]').forEach(e=>o.push(e.placeholder));const a=document.querySelector('main textarea');if(a)o.push(...a.value.split('\\n'));return o})()`)) if (/[a-z]{3}/i.test(x)) seen.add(x); };
+    for (const r of ['', 'check', 'learn', 'mother', 'house', 'family', 'care', 'food', 'risks']) {
       await go(r); await sleep(80);
       if (r === 'learn') await js(`document.querySelectorAll('main .row button').forEach(b=>b.click())`);
       if (r === 'house') await js(`document.querySelectorAll('main input[value=no]').forEach(b=>b.click())`);
@@ -113,7 +117,7 @@ try {
     }
     for (let i = 0; i < 5; i++) {
       await go('home'); await go('check'); await js(`document.querySelectorAll('main .tiles button')[${i}].click()`); await grab();
-      await js(`document.querySelectorAll('main .pick input:not(#s-none)').forEach(b=>b.click());document.querySelector('main > button.primary').click()`); await grab();
+      await js(`document.querySelectorAll('main .pick input:not(#s-none)').forEach(b=>b.click());document.querySelector('main button.primary').click()`); await grab();
     }
     return seen;
   };
@@ -122,7 +126,7 @@ try {
   const sw = await words('sw'); ok((await banner()).startsWith('Toleo la majaribio'), 'test banner shows in Swahili');
   const same = [...sw].filter((x) => en.has(x) && !/^(sitawiAfya|Baba|Juma|<img.*|Malaria|Kenya, \w+ \d{4}|\d+ \w+ \d{4}|[\d.]+ k?g · .*|KES .*|Kenya.*2018 edition|WHO .*)$/.test(x));
   ok(en.size > 200 && same.length === 0, `no English left in Swahili mode (${en.size} texts checked) ` + same.join(' | '));
-  for (const r of ['', 'check', 'learn', 'care', 'mother', 'food', 'house', 'family']) { await go(r); ok(await js('document.documentElement.scrollWidth<=innerWidth'), 'no sideways scroll in Swahili: ' + (r || 'home')); await shot('sw-' + (r || 'home')); }
+  for (const r of ['', 'check', 'learn', 'care', 'mother', 'food', 'house', 'family', 'risks']) { await go(r); ok(await js('document.documentElement.scrollWidth<=innerWidth'), 'no sideways scroll in Swahili: ' + (r || 'home')); await shot('sw-' + (r || 'home')); }
   await go('check');
 
   // Turn the server off completely, then reload. Prices must still be there.

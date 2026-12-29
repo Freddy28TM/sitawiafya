@@ -6,12 +6,14 @@
 
 Prices:     WFP food prices via HDX (CC BY-IGO)
 Facilities: OpenStreetMap contributors via HOT/HDX (ODbL)
+Health:     WHO Global Health Observatory national figures
 """
 import csv, json, re, subprocess, sys, zipfile
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from statistics import median
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 OUT = Path(__file__).resolve().parent.parent / 'data'
@@ -36,6 +38,18 @@ FOODS = [
     ('eggs', r'^eggs'), ('milk', r'^milk(?!.*powder)'), ('fish', r'^fish \((dagaa|omena|sardine|small)'),
     ('oil', r'^oil \((vegetable|palm|sunflower|cooking)'),
 ]
+# WHO Global Health Observatory indicators. Maternal deaths are left out on purpose: in December 2026
+# WHO's database gave Kenya 379 per 100,000 births for 2023 and the World Bank 149.
+HEALTH = {
+    'malaria': 'MALARIA_EST_INCIDENCE',         # cases per 1,000 people at risk
+    'stunting': 'NUTSTUNTINGPREV',              # % of children under 5
+    'measles': 'WHS8_110',                      # % of 1-year-olds with a first measles vaccine
+    'water': 'WSH_WATER_BASIC',                 # % of people with at least basic drinking water
+    'toilet': 'WSH_SANITATION_BASIC',           # % of people with at least basic sanitation
+    'fuel': 'PHE_HHAIR_PROP_POP_CLEAN_FUELS',   # % of people cooking mainly with clean fuels
+    'newborn': 'WHOSIS_000003',                 # deaths in the first 28 days per 1,000 births
+    'tb': 'MDG_0000000020',                     # new cases per 100,000 people a year
+}
 DENSITY = {'oil': 0.92, 'milk': 1.03}  # kg per litre
 
 
@@ -53,6 +67,34 @@ def month_index(d):
     return int(d[:4]) * 12 + int(d[5:7])
 
 
+def yearly_change(rows, newest):
+    """Percent change in a year. Each market is compared only with itself in the same month a year earlier,
+    so a change in which markets report cannot look like a price change. Each region counts once, and at least
+    3 regions are needed: many Kenyan markets are in the Kakuma and Dadaab refugee camps and move together."""
+    markets = defaultdict(lambda: defaultdict(list))
+    for r in rows: markets[(r[2], r[6], r[4])][r[0]].append(r[5])
+    ratios = defaultdict(list)
+    for (region, _, _), months in markets.items():
+        pairs = [median(months[m]) / median(months[m - 12]) for m in months if m > newest - MONTHS and m - 12 in months]
+        if pairs: ratios[region].append(median(pairs))
+    return round((median(median(v) for v in ratios.values()) - 1) * 100) if len(ratios) >= 3 else None
+
+
+def build_health(src, iso):
+    out = {}
+    for key, code in HEALTH.items():
+        path = src / f'who_{code}.json'
+        if not path.exists(): continue
+        rows = [r for r in json.loads(path.read_text())['value'] if r['SpatialDim'] == iso.upper() and r['NumericValue'] is not None
+                and r['Dim1'] in (None, 'SEX_BTSX', 'RESIDENCEAREATYPE_TOTL') and r['Dim2'] in (None, 'AGEGROUP_DAYS0-27') and not r['Dim3']]
+        if not rows: continue
+        r = max(rows, key=lambda x: x['TimeDim'])
+        if sum(x['TimeDim'] == r['TimeDim'] for x in rows) > 1: sys.exit(f'{iso} {code}: more than one national value for {r["TimeDim"]}')
+        out[key] = {'v': round(r['NumericValue'], 1), 'y': r['TimeDim']}
+        if r['Low'] is not None and r['High'] is not None: out[key].update(lo=round(r['Low'], 1), hi=round(r['High'], 1))
+    return out
+
+
 def build_prices(path, region_col):
     rows = []
     with open(path, newline='', encoding='utf-8') as fh:
@@ -67,20 +109,23 @@ def build_prices(path, region_col):
             if food and kg and price > 0 and r['priceflag'] != 'forecast':
                 rows.append((month_index(r['date']), r['date'][:7], (r[region_col] or r['admin1']).strip(), food, r['pricetype'], price / kg, r['market'], r['currency']))
     newest = max(r[0] for r in rows)
+    history = rows
     rows = [r for r in rows if r[0] > newest - MONTHS]
 
     def summarise(sel):
         """Median over markets, where each market counts once with the median of its latest 3 months.
-        This smooths one-month noise and typing errors in the source."""
+        This smooths one-month noise and typing errors in the source. Then each region counts once, so that
+        places with many markets (such as refugee camps) do not decide the national price."""
         markets = defaultdict(lambda: defaultdict(list))
-        for r in sel: markets[(r[6], r[4])][r[0]].append(r)
+        for r in sel: markets[(r[6], r[4], r[2])][r[0]].append(r)
         used = {}
         for key, months in markets.items():
             recent = sorted(months)[-3:]
             used[key] = (median(median(r[5] for r in months[m]) for m in recent), months[recent[-1]][0][1])
         retail = {k: v for k, v in used.items() if k[1] == 'Retail'}
-        chosen = list((retail or used).values())
-        out = {'p': float(f'{median(p for p, _ in chosen):.4g}'), 'm': max(m for _, m in chosen), 'n': len(chosen)}
+        chosen, places = retail or used, defaultdict(list)
+        for key, (p, _) in chosen.items(): places[key[2]].append(p)
+        out = {'p': float(f'{median(median(v) for v in places.values()):.4g}'), 'm': max(m for _, m in chosen.values()), 'n': len(chosen), 'r': len(places)}
         if not retail: out['w'] = 1  # only wholesale prices exist: shops will charge more
         return out
 
@@ -90,7 +135,12 @@ def build_prices(path, region_col):
         by_food[r[3]].append(r)
         if r[2] and (r[4] == 'Retail' or not retail_exists): by_region[r[2]][r[3]].append(r)
     currency = max(rows)[7]
-    return currency, {f: summarise(v) for f, v in sorted(by_food.items())}, {
+    national = {f: summarise(v) for f, v in sorted(by_food.items())}
+    for f, v in national.items():
+        kind = 'Wholesale' if v.get('w') else 'Retail'
+        change = yearly_change([r for r in history if r[3] == f and r[4] == kind], newest)
+        if change is not None: v['c'] = change
+    return currency, national, {
         reg: {f: summarise(v) for f, v in sorted(foods.items())} for reg, foods in sorted(by_region.items()) if len(foods) >= 3}
 
 
@@ -149,6 +199,15 @@ def download(src, code):
         fetch_parts(url, src / name)
 
 
+def download_health(src):
+    countries = ','.join(f"'{iso.upper()}'" for iso, _, _ in COUNTRIES.values())
+    query = urlencode({'$filter': f'SpatialDim in ({countries}) and TimeDim ge 2015'})
+    def one(code):
+        req = Request(f'https://ghoapi.azureedge.net/api/{code}?{query}', headers={'User-Agent': 'data-builder/1.0'})
+        with urlopen(req, timeout=40) as r: (src / f'who_{code}.json').write_bytes(r.read())
+    with ThreadPoolExecutor(4) as pool: list(pool.map(one, HEALTH.values()))
+
+
 def main():
     args = sys.argv[1:]
     fetch = '--download' in args
@@ -157,16 +216,18 @@ def main():
     src, codes = Path(args[0]), args[1:] or list(COUNTRIES)
     src.mkdir(parents=True, exist_ok=True); OUT.mkdir(exist_ok=True)
     if fetch:
+        download_health(src)
         for c in codes: download(src, c)
     for code in codes:
         iso, _, col = COUNTRIES[code]
         currency, national, regions = build_prices(src / f'wfp_food_prices_{iso}.csv', col)
         zip_path = src / f'{iso}.zip'
         fac = build_facilities(zip_path, 'adm1' if code == 'ke' else 'adm2') if zip_path.exists() else []
-        data = {'currency': currency, 'newest': max(v['m'] for v in national.values()), 'national': national, 'regions': regions, 'facilities': fac}
+        data = {'currency': currency, 'newest': max(v['m'] for v in national.values()), 'national': national, 'regions': regions, 'health': build_health(src, iso), 'facilities': fac}
         (OUT / f'{code}.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
         print(f"{code}: {currency}, newest {data['newest']}, {len(national)} foods, {len(regions)} regions, {len(fac)} facilities, {(OUT / f'{code}.json').stat().st_size // 1024} KB")
-        print('   ' + ', '.join(f"{f} {v['p']:g}{' wholesale' if v.get('w') else ''} ({v['n']}, {v['m']})" for f, v in national.items()))
+        print('   ' + ', '.join(f"{f} {v['p']:g}{' wholesale' if v.get('w') else ''} ({v['n']}, {v['m']}, {v.get('c', '?')}%)" for f, v in national.items()))
+        print('   ' + str(data['health']))
 
 
 main()

@@ -59,3 +59,11 @@ Change both only after the reviews below are done.
 3. Check guidance against each country's national guidelines. The child rules follow Kenya's 2018 IMNCI booklet; confirm whether a newer edition exists, and check the other countries' own booklets.
 4. A nutritionist must review the daily targets in `engine.js`, which are planning estimates.
 5. Test every emergency number. Reports disagree on whether Uganda's 912 is always answered.
+
+## Photos and font
+
+Photos in `img/` come from Wikimedia Commons under open licences and were cropped and compressed. Credits are in `js/photos.js` and appear at the bottom of the home screen; keep them there. The Figtree font is under the SIL Open Font License (`fonts/OFL.txt`).
+
+## Health picture
+
+`familyRisks` in `js/engine.js` orders topics by the family's own answers, then by who is in the family. WHO national figures are shown for context only and do not change the order or the danger-sign check.

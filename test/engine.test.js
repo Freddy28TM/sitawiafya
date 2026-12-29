@@ -137,3 +137,32 @@ test('every translated sentence the app asks for exists', () => {
   const asked = [...src.matchAll(/\bT\((?:[\w.]+ (?:=== \d+ )?\? )?'((?:[^'\\]|\\.)+)'/g)].map((m) => m[1].replace(/\\'/g, "'"));
   assert.ok(asked.length > 25); assert.deepEqual(asked.filter((x) => !(x in SW)), []);
 });
+
+test('health picture: gaps at home come first and missing figures are left out', async () => {
+  const { RISKS, HOME } = await import('../js/content.js');
+  const health = { malaria: { v: 75, y: 2025 }, water: { v: 66, y: 2024 }, fuel: { v: 32, y: 2024 }, stunting: { v: 18, y: 2024 }, tb: { v: 206, y: 2025 } };
+  const run = (members, house) => E.familyRisks({ members, house, health, catalogue: RISKS, today: '2026-12-29' });
+  assert.deepEqual(run([], {}).map((r) => r.id), ['malaria', 'water', 'fuel', 'tb']);
+  assert.equal(run([], { smoke: 'no' })[0].id, 'fuel');
+  const child = [{ kind: 'child', birth: '2024-12-01' }];
+  assert.ok(run(child, {}).some((r) => r.id === 'stunting'));
+  assert.ok(!run(child, {}).some((r) => r.id === 'measles'), 'no figure, so not shown');
+  assert.equal(run(child, { water: 'no' })[0].id, 'water');
+  assert.equal(E.familyRisks({ members: child, house: {}, health: undefined, catalogue: RISKS, today: '2026-12-29' }).length, 0);
+  for (const r of RISKS) for (const id of r.home) assert.ok(HOME.some((q) => q.id === id), id);
+});
+
+test('every country has sourced, plausible health figures', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { RISKS } = await import('../js/content.js');
+  for (const c of ['ke', 'ug', 'tz', 'rw']) {
+    const d = JSON.parse(await readFile(new URL(`../data/${c}.json`, import.meta.url)));
+    for (const { id } of RISKS) {
+      const x = d.health[id];
+      assert.ok(x && x.v > 0 && x.y >= 2023 && x.y <= 2026, c + ' ' + id);
+      if (x.lo !== undefined) assert.ok(x.lo <= x.v && x.v <= x.hi, c + ' ' + id + ' range');
+      if (['water', 'toilet', 'fuel', 'measles', 'stunting'].includes(id)) assert.ok(x.v <= 100);
+    }
+    for (const [f, p] of Object.entries(d.national)) if (p.c !== undefined) assert.ok(p.r >= 3, `${c} ${f}: yearly change needs 3 regions`);
+  }
+});

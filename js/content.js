@@ -165,3 +165,15 @@ export const HOME = [
   { id: 'toilet', weight: 3, vulnerable: false, q: 'Does everyone use a toilet or latrine, including for children\'s stool?', fix: 'Keep stool away from people and water', how: 'Put children\'s stool in the latrine, cover the hole, and keep latrines away from wells and downhill from them.' },
   { id: 'rubbish', weight: 2, vulnerable: false, q: 'Is rubbish removed or buried, not burned near the home?', fix: 'Stop burning rubbish near home', how: 'Compost food waste, reuse or collect plastic, and bury what is left away from water. Burning plastic makes toxic smoke.' },
 ];
+
+// National figures come from data/<country>.json (WHO). home = ids in HOME, who = people more at risk,
+// only = shown only when the family has such a person.
+export const RISKS = [
+  { id: 'malaria', home: ['nets', 'standing'], who: ['pregnant', 'under5'], title: 'Malaria', fact: 'About {v} cases a year for every 1,000 people at risk in {place} ({y}).', act: 'Sleep under treated nets, and ask for a malaria test for any fever.' },
+  { id: 'water', home: ['water', 'soap', 'toilet'], who: ['under5'], title: 'Diarrhoea from unsafe water', fact: 'About {v} in 100 people in {place} have at least basic drinking water ({y}).', act: 'Treat drinking water, wash hands with soap, and keep ORS at home.' },
+  { id: 'fuel', home: ['smoke'], who: ['pregnant', 'under5'], title: 'Cooking smoke and breathing illness', fact: 'About {v} in 100 people in {place} cook mainly with clean fuel ({y}).', act: 'Cook with good airflow, and keep babies and pregnant women away from the smoke.' },
+  { id: 'newborn', only: 'pregnant', home: [], who: ['pregnant'], title: 'A safe birth and first month', fact: 'About {v} in 1,000 newborns in {place} do not survive the first 28 days ({y}). Good care at birth prevents many of these deaths.', act: 'Plan to give birth at a health facility, and learn the danger signs for newborns.' },
+  { id: 'stunting', only: 'under5', home: [], who: ['under5'], title: 'Child growth', fact: 'About {v} in 100 children under 5 in {place} are too short for their age ({y}).', act: 'Give beans, eggs, milk or fish often, and have the child measured at the clinic.' },
+  { id: 'measles', only: 'under5', home: [], who: ['under5'], title: 'Missed vaccines', fact: 'About {v} in 100 one-year-olds in {place} had a first measles vaccine ({y}).', act: 'Take the child\'s clinic card to the clinic and ask if any vaccine is missing.' },
+  { id: 'tb', home: [], who: [], title: 'TB', fact: 'About {v} new cases a year for every 100,000 people in {place} ({y}).', act: 'If anyone coughs for 2 weeks or more, ask for a TB test.' },
+];

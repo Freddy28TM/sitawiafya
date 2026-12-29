@@ -189,6 +189,23 @@ export function pickPrice(id, own, data, region) {
   return data?.national?.[id] ? { ...data.national[id], from: 'country' } : null;
 }
 
+// ---------- Health picture ----------
+// Puts national figures next to this family's own answers. It orders topics, it never predicts illness:
+// a gap at home counts most, then having someone in the family who is more at risk.
+export function familyRisks({ members, house, health, catalogue, today }) {
+  const pregnant = members.some((m) => m.kind === 'pregnant');
+  const under5 = members.some((m) => m.kind === 'child' && (ageMonths(m.birth, today) ?? 99) < 60);
+  return catalogue
+    .filter((r) => health?.[r.id] && (!r.only || (r.only === 'pregnant' ? pregnant : under5)))
+    .map((r) => {
+      const gaps = r.home.filter((id) => house[id] === 'no');
+      const unknown = r.home.filter((id) => !house[id]);
+      const who = [r.who.includes('pregnant') && pregnant && 'pregnant', r.who.includes('under5') && under5 && 'under5'].filter(Boolean);
+      return { ...r, stat: health[r.id], gaps, unknown, people: who, score: (gaps.length ? 3 + gaps.length : 0) + (who.length ? 2 : 0) };
+    })
+    .sort((a, b) => b.score - a.score);
+}
+
 // ---------- Home environment ----------
 export function homeActions(answers, catalogue, members, today) {
   const vulnerable = members.some((m) => m.kind === 'pregnant' || (m.kind === 'child' && (ageMonths(m.birth, today) ?? 99) < 60));
