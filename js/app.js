@@ -1,0 +1,426 @@
+import * as E from './engine.js';
+import { SOURCES, GROUPS, SIGNS, DERIVED, ADVICE, TIPS, CLAIMS, HOME } from './content.js';
+import { FOODS } from './foods.js';
+import { UI } from './i18n.js';
+import { SW } from './swahili.js';
+import { COUNTRIES, CHECKED } from './countries.js';
+
+// Set to false only after a clinician has approved the health content (see README).
+const TEST_VERSION = true;
+
+// ---------- State: stays on this device only ----------
+const KEY = 'sitawiafya', OLD_KEY = 'afya-sita'; // OLD_KEY: data saved before the app was renamed
+const blank = () => ({ lang: 'en', members: [], house: {}, country: 'ke', region: '', ownPrices: {}, budget: '', contacts: { ambulance: '', clinic: '', driver: '' }, last: null });
+let state = blank();
+try { state = { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY) || '{}') }; } catch { /* unreadable data: start clean */ }
+if (!COUNTRIES[state.country]) state.country = 'ke';
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage blocked: app still works */ } };
+const t = (k) => UI[state.lang][k] ?? UI.en[k];
+const L = (o) => o[state.lang] || o.en;
+// Translates whole English sentences; {words} are filled in afterwards, so names are never translated.
+const T = (en, vars = {}) => ((state.lang === 'sw' && Object.hasOwn(SW, en) && SW[en]) || en).replace(/\{(\w+)\}/g, (all, k) => (k in vars ? vars[k] : all));
+const raw = (s) => document.createTextNode(s); // for names and other text that must stay as it is
+const today = () => E.localToday();
+const nice = (d) => new Date(d + 'T12:00:00').toLocaleDateString(state.lang === 'sw' ? 'sw' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+// ---------- Country data: prices and facilities, saved for offline use after the first load ----------
+const cache = {};
+const loadData = (c = state.country) => (cache[c] ??= fetch(`data/${c}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((e) => { delete cache[c]; throw e; }));
+const place = () => COUNTRIES[state.country];
+const monthName = (m) => new Date(m + '-15T12:00:00').toLocaleDateString(state.lang === 'sw' ? 'sw' : 'en-GB', { month: 'short', year: 'numeric' });
+const tel = (n) => 'tel:' + n.replace(/[^\d+*#]/g, '');
+function countryPicker(after) {
+  return field(t('country'), h('select', { id: 'country', onchange: (e) => { state.country = e.target.value; state.region = ''; save(); after(); } },
+    Object.entries(COUNTRIES).map(([k, c]) => h('option', { value: k, selected: k === state.country }, c.name))));
+}
+
+// ---------- DOM helper: text is always inserted as text, never as HTML ----------
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'value' || k === 'checked') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : k === 'placeholder' || k === 'aria-label' ? T(v) : v);
+  }
+  el.append(...kids.flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false && x !== '').map((x) => (typeof x === 'string' ? T(x) : x)));
+  return el;
+}
+const field = (label, input) => h('label', { class: 'field' }, h('span', {}, label), input);
+const btn = (label, onclick, cls = '') => h('button', { type: 'button', class: cls, onclick }, label);
+const main = document.getElementById('main');
+let cleanup = null; // stops the breath timer when leaving a page
+const show = (...kids) => { cleanup?.(); cleanup = null; main.replaceChildren(...kids.flat(Infinity).filter(Boolean)); };
+const refocus = () => { scrollTo(0, 0); main.focus({ preventScroll: true }); };
+const sourceLine = (s) => h('p', { class: 'soft' }, t('source') + ': ', s.url ? h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.name) : s.name);
+
+// ---------- Home ----------
+function tasks() {
+  const out = [];
+  for (const m of state.members) {
+    if (m.kind === 'pregnant') {
+      const p = E.pregnancy(m.due, today());
+      if (p?.next) out.push([T('{name}: pregnancy visit by {date} (week {week})', { name: m.name, date: nice(p.next.date), week: p.next.week }), '#/mother']);
+      else if (p) out.push([T('{name}: 40 weeks reached. Speak to your clinic now.', { name: m.name }), '#/mother']);
+    }
+    if (m.kind === 'child') {
+      const a = E.ageMonths(m.birth, today());
+      if (a !== null && a >= 6 && a < 60) out.push([T('{name}: measure the upper arm this month', { name: m.name }), '#/mother']);
+    }
+  }
+  const fix = E.homeActions(state.house, HOME, state.members, today())[0];
+  if (fix) out.push([T('Home: {fix}', { fix: T(fix.fix).toLowerCase() }), '#/house']);
+  return out;
+}
+function home() {
+  const list = tasks();
+  const tile = (route, text) => h('a', { class: 'tile', href: '#/' + route }, h('b', {}, t(route)), h('span', {}, text[state.lang === 'sw' ? 1 : 0]));
+  show(
+    h('h1', {}, t('intro')),
+    h('a', { class: 'btn urgent wide', href: '#/check' }, t('emergency')),
+    h('h2', {}, t('next')),
+    list.length ? h('ul', { class: 'list' }, list.map(([x, to]) => h('li', {}, h('a', { href: to }, x)))) : h('p', { class: 'soft' }, t('noTasks')),
+    h('h2', {}, 'sitawiAfya'),
+    h('div', { class: 'tiles' },
+      tile('family', ['Add the people you care for', 'Ongeza watu unaowahudumia']),
+      tile('mother', ['Visits, growth and newborns', 'Kliniki, ukuaji na watoto wachanga']),
+      tile('food', ['Good meals on your budget', 'Lishe bora kwa bajeti yako']),
+      tile('house', ['Water, smoke, nets and hygiene', 'Maji, moshi, neti na usafi']),
+      tile('learn', ['Test common health claims', 'Pima madai ya kiafya']),
+      tile('care', ['Clinic note, numbers and transport', 'Ujumbe wa kliniki, namba na usafiri'])),
+    h('p', { class: 'soft' }, t('notDoctor')),
+  );
+}
+
+// ---------- 1. Detection ----------
+function check() {
+  show(h('h1', {}, t('who')), h('div', { class: 'tiles' },
+    GROUPS.map((g) => h('button', { type: 'button', onclick: () => { checkForm(g); refocus(); } }, L(g)))),
+  h('p', { class: 'soft' }, t('notDoctor')));
+}
+function checkForm(g) {
+  const boxes = SIGNS[g.id].map((s) => [s, h('input', { type: 'checkbox', id: 's-' + s.id, onchange: () => { none.checked = false; } })]);
+  const none = h('input', { type: 'checkbox', id: 's-none', onchange: () => { if (none.checked) boxes.forEach(([, b]) => { b.checked = false; }); } });
+  const num = (id) => h('input', { type: 'number', inputmode: 'numeric', id });
+  const breaths = num('breaths'), months = num('months'), muac = num('muac');
+  const counts = g.id === 'newborn' || g.id === 'child';
+  const error = h('p', { class: 'error', role: 'alert' });
+  const counter = h('div');
+  const startCount = () => {
+    cleanup?.();
+    let n = 0;
+    const end = Date.now() + 60000;
+    const left = h('p', { class: 'soft' }, `60 ${t('left')}`);
+    const tap = btn(`${t('tap')}: 0`, () => { n++; tap.textContent = `${t('tap')}: ${n}`; }, 'tap');
+    const stop = () => { clearInterval(timer); cleanup = null; counter.replaceChildren(btn(t('count'), startCount)); };
+    const timer = setInterval(() => {
+      const s = Math.ceil((end - Date.now()) / 1000);
+      left.textContent = `${Math.max(0, s)} ${t('left')}`;
+      if (s <= 0) { if (n) breaths.value = n; stop(); breaths.focus(); }
+    }, 200);
+    cleanup = () => clearInterval(timer);
+    counter.replaceChildren(tap, left, btn(t('cancel'), stop));
+  };
+  counter.append(btn(t('count'), startCount));
+  const read = (el) => (el.value === '' ? (el.validity.badInput ? NaN : null) : Number(el.value));
+  const submit = () => {
+    const signs = boxes.filter(([, b]) => b.checked).map(([s]) => s.id);
+    const v = { breaths: read(breaths), months: read(months), muac: read(muac) };
+    const ok = (x, lo, hi) => x === null || (x >= lo && x <= hi);
+    // A selected sign always gets a result; a mistyped number must not block urgent advice.
+    const urgent = SIGNS[g.id].some((s) => s.level === 'red' && signs.includes(s.id));
+    if (!urgent) {
+      if (!signs.length && !none.checked) { error.textContent = t('needAnswer'); return; }
+      if (!ok(v.months, 2, 59)) { error.textContent = t('badAge'); return; }
+      if (!ok(v.breaths, 1, 150) || !ok(v.muac, 50, 300)) { error.textContent = t('badNumber'); return; }
+    }
+    // Impossible numbers are dropped so they never reach the result or the clinic note.
+    const LIMITS = { breaths: [1, 150], months: [2, 59], muac: [50, 300] };
+    for (const k in v) if (!ok(v[k], ...LIMITS[k])) v[k] = null;
+    const res = E.assess({ group: g.id, signs, ...v }, SIGNS);
+    state.last = { when: new Date().toISOString(), group: g.id, signs, breaths: v.breaths, months: v.months, muac: v.muac, level: res.level, red: res.red, yellow: res.yellow };
+    save(); checkResult(); refocus();
+  };
+  show(h('h1', {}, L(g)), h('h2', {}, t('signs')),
+    boxes.map(([s, b]) => h('label', { class: 'pick' }, b, L(s))),
+    h('label', { class: 'pick' }, none, h('b', {}, t('none'))),
+    g.id === 'child' && [field(t('months'), months), field(t('muac'), muac)],
+    counts && [field(t('breaths'), breaths), counter],
+    error, btn(t('result'), submit, 'primary wide'));
+}
+const signText = (group, id) => { const s = DERIVED[id] || SIGNS[group].find((x) => x.id === id); return L(s); };
+function checkResult() {
+  const c = state.last;
+  const a = L(ADVICE[c.level]);
+  const why = c.level === 'red' ? c.red : c.yellow;
+  const tips = new Set();
+  if (c.signs.includes('fever') && c.group !== 'newborn') tips.add('fever');
+  if (['diarrhoea', 'longDiarrhoea', 'dehydrated', 'blood'].some((s) => c.signs.includes(s)) && c.group === 'child') tips.add('diarrhoea');
+  for (const s of ['convulsions', 'longCough', 'selfHarm']) if (c.signs.includes(s)) tips.add(s);
+  if (c.signs.includes('bleeding') && ['pregnant', 'postpartum'].includes(c.group)) tips.add('bleeding');
+  if (c.group === 'newborn' && c.level !== 'green') tips.add('newborn');
+  const own = state.contacts.ambulance, amb = place().ambulance;
+  show(h('section', { class: 'panel ' + c.level }, h('h1', {}, a.title), h('p', {}, a.body)),
+    c.level === 'red' && [h('a', { class: 'btn urgent wide', href: tel(amb.number) }, `${t('call')}: ${amb.number}`), h('p', { class: 'soft' }, `${place().name}. ${T(amb.note)}`),
+      own && h('a', { class: 'btn wide', href: tel(own) }, `${t('call')}: ${own}`)],
+    why.length > 0 && [h('h2', {}, t('because')), h('ul', {}, why.map((id) => h('li', {}, signText(c.group, id))))],
+    tips.size > 0 && [h('h2', {}, t('whileGoing')), h('ul', {}, [...tips].map((k) => h('li', {}, L(TIPS[k]))))],
+    h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '#/care' }, t('note')), btn(t('again'), () => { check(); refocus(); })),
+    sourceLine(SOURCES[GROUPS.find((g) => g.id === c.group).source]), h('p', { class: 'soft' }, t('notDoctor')));
+}
+
+// ---------- 2. Learning ----------
+function learn() {
+  const q = h('input', { type: 'search', placeholder: 'For example: malaria, water, TB', oninput: () => draw() });
+  const list = h('ul', { class: 'list' });
+  const draw = () => {
+    const w = q.value.trim().toLowerCase();
+    const hits = CLAIMS.filter((c) => [c.topic, c.claim, T(c.topic), T(c.claim)].join(' ').toLowerCase().includes(w));
+    list.replaceChildren(...(hits.length ? hits.map(card) : [h('li', {}, 'We have no checked answer on that yet. Ask a health worker before acting on it or sharing it.')]));
+  };
+  const card = (c) => {
+    const out = h('div', { role: 'status' });
+    const answer = (guess) => {
+      out.replaceChildren(h('div', { class: 'panel ' + (guess === c.truth ? 'green' : 'yellow') },
+        h('b', {}, `${guess === c.truth ? 'Correct.' : 'Not quite.'} This claim is ${c.truth ? 'true' : 'false'}.`), h('p', {}, c.why),
+        h('a', { href: c.url, target: '_blank', rel: 'noopener noreferrer' }, 'Read the WHO page')));
+    };
+    return h('li', {}, h('span', { class: 'soft' }, c.topic), h('p', {}, h('b', {}, c.claim)),
+      h('div', { class: 'row' }, btn('True', () => answer(true)), btn('False', () => answer(false))), out);
+  };
+  draw();
+  show(h('h1', {}, 'True or false?'), field('Search the claims', q), list,
+    h('h2', {}, 'Before you forward a health message'),
+    h('ul', {}, ['Who wrote it, and are they a health authority?', 'Does it promise a secret or instant cure?', 'Does it tell people to stop their medicine or avoid a clinic?', 'If you cannot confirm it, do not forward it.'].map((x) => h('li', {}, x))));
+}
+
+// ---------- 3. Access to care ----------
+function noteText() {
+  const c = state.last;
+  if (!c) return '';
+  const g = GROUPS.find((x) => x.id === c.group);
+  return [
+    T('HEALTH NOTE (reported by family, not a diagnosis)'),
+    T('Checked: {x}', { x: new Date(c.when).toLocaleString(state.lang === 'sw' ? 'sw' : 'en-GB') }),
+    T('Person: {x}', { x: L(g) }),
+    c.months !== null && T('Age: {x} months', { x: c.months }),
+    T('Urgency: {x}', { x: L(ADVICE[c.level]).title }),
+    T('Signs: {x}', { x: c.signs.map((id) => signText(c.group, id)).join('; ') || T('none selected') }),
+    c.breaths !== null && T('Breaths per minute: {x}', { x: c.breaths }),
+    c.muac !== null && T('Upper arm: {x} mm', { x: c.muac }),
+    T('Started on: '), T('Medicines already given: '), T('Allergies: '),
+  ].filter(Boolean).join('\n');
+}
+function care() {
+  const status = h('p', { class: 'soft', role: 'status' });
+  const area = h('textarea', { 'aria-label': 'Clinic note', value: noteText() });
+  const share = async () => {
+    try {
+      if (navigator.share) await navigator.share({ text: area.value });
+      else { await navigator.clipboard.writeText(area.value); status.textContent = T('Note copied.'); }
+    } catch (e) { if (e.name !== 'AbortError') status.textContent = T('Could not share. Select the text and copy it.'); }
+  };
+  const contact = (k, label) => field(label, h('input', { type: 'tel', value: state.contacts[k], oninput: (e) => { state.contacts[k] = e.target.value; save(); } }));
+  show(h('h1', {}, 'Get care faster'),
+    h('h2', {}, 'Clinic note'),
+    state.last ? [h('p', {}, 'Complete the last lines, then show or send this to the health worker.'), area,
+      h('div', { class: 'row' }, btn('Share or copy', share, 'primary'), btn('Print', () => print())), status]
+      : h('p', {}, 'Do a check first and the note fills itself in. ', h('a', { href: '#/check' }, 'Start a check')),
+    h('h2', {}, 'Emergency numbers'), countryPicker(care),
+    h('ul', { class: 'list' }, [[place().ambulance.number, T('Ambulance. {note}', { note: T(place().ambulance.note) })], ...place().others].map(([n, x]) => h('li', { class: 'split' }, h('span', {}, x), h('a', { class: 'btn', href: tel(n) }, n)))),
+    h('p', { class: 'soft' }, T('Numbers last checked {date}. Test them with your clinic before you need them.', { date: nice(CHECKED) })),
+    place().cover && [h('h2', {}, place().cover.title), h('ul', {}, place().cover.points.map((x) => h('li', {}, x)))],
+    h('h2', {}, 'Hospitals and clinics'), facilities(),
+    h('h2', {}, 'Your own numbers'), h('p', { class: 'soft' }, 'Ask your clinic for its number and save it here.'),
+    contact('ambulance', 'Local ambulance or taxi'), contact('clinic', 'Nearest clinic'), contact('driver', 'Driver or neighbour with transport'),
+    h('h2', {}, 'Pack for the clinic'),
+    h('ul', {}, ['Clinic card, child health booklet or pregnancy record', 'Medicines being taken, in their packets', 'ID and insurance card, if you have them', 'Money for transport, a phone and charger', 'Water, ORS and a blanket'].map((x) => h('li', {}, x))));
+}
+
+function facilities() {
+  const box = h('div', {}, h('p', {}, t('loading')));
+  loadData().then((d) => {
+    const regions = [...new Set(d.facilities.map((f) => f[2]))];
+    if (!regions.length) { box.replaceChildren(h('p', {}, 'We do not have a facility list for this country yet.')); return; }
+    const list = h('ul', { class: 'list' }), status = h('p', { class: 'soft', role: 'status' });
+    const row = (f, km) => h('li', { class: 'split' }, h('span', {}, h('b', {}, raw(f[0])), h('span', { class: 'soft' }, ` ${T(f[1] === 'h' ? 'Hospital' : 'Clinic or health centre')}${km !== undefined ? ', ' + T('{km} km in a straight line', { km: km < 10 ? km.toFixed(1) : Math.round(km) }) : ''}`)),
+      h('a', { href: `https://www.openstreetmap.org/?mlat=${f[3]}&mlon=${f[4]}#map=17/${f[3]}/${f[4]}`, target: '_blank', rel: 'noopener noreferrer', 'aria-label': T('Map: {name}', { name: f[0] }) }, 'Map'));
+    const search = h('input', { type: 'search', id: 'facility', placeholder: 'Name of hospital or clinic', oninput: () => draw() });
+    const draw = () => {
+      const w = search.value.trim().toLowerCase();
+      if (!state.region && !w) { list.replaceChildren(); status.textContent = ''; return; }
+      const hits = d.facilities.filter((f) => (!state.region || f[2] === state.region) && f[0].toLowerCase().includes(w)).sort((a, b) => (a[1] === b[1] ? 0 : a[1] === 'h' ? -1 : 1));
+      status.textContent = hits.length > 30 ? T('Showing 30 of {n}. Type a name to narrow the list.', { n: hits.length }) : T('{n} found', { n: hits.length });
+      list.replaceChildren(...hits.slice(0, 30).map((f) => row(f)));
+    };
+    const region = h('select', { id: 'region', onchange: (e) => { state.region = e.target.value; save(); draw(); } }, h('option', { value: '' }, 'Choose'), regions.map((r) => h('option', { value: r, selected: r === state.region }, raw(r))));
+    const near = () => {
+      if (!navigator.geolocation) { status.textContent = T('This phone cannot share its location. Choose your area instead.'); return; }
+      status.textContent = T('Finding your location…');
+      navigator.geolocation.getCurrentPosition(({ coords }) => {
+        const best = d.facilities.map((f) => [f, E.distanceKm(coords.latitude, coords.longitude, f[3], f[4])]).sort((a, b) => a[1] - b[1]).slice(0, 10);
+        status.textContent = T('Nearest first. Your location was used on this phone only.');
+        list.replaceChildren(...best.map(([f, km]) => row(f, km)));
+      }, () => { status.textContent = T('Location is off or not allowed. Choose your area instead.'); }, { timeout: 15000, maximumAge: 300000 });
+    };
+    box.replaceChildren(btn('Show the nearest to me', near), field(place().region, region), field('Search', search), status, list,
+      h('p', { class: 'soft' }, 'This list is incomplete, and some places may have moved or closed. Call or ask locally when you can. Map data © ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener noreferrer' }, 'OpenStreetMap contributors'), ', December 2026.'));
+    draw();
+  }).catch(() => box.replaceChildren(h('p', {}, 'The facility list could not load. Connect to the internet once to save it on this phone.')));
+  return box;
+}
+
+// ---------- 4. Mother and child ----------
+function mother() {
+  const pregnant = state.members.filter((m) => m.kind === 'pregnant');
+  const kids = state.members.filter((m) => m.kind === 'child' && (E.ageMonths(m.birth, today()) ?? 99) < 60);
+  show(h('h1', {}, 'Mother and child'),
+    !pregnant.length && !kids.length && h('p', {}, 'Add a pregnant woman or a young child to see their plan. ', h('a', { href: '#/family' }, 'Add family')),
+    pregnant.map((m) => {
+      const p = E.pregnancy(m.due, today());
+      if (!p) return h('p', {}, T('{name}: check the due date on the Family page.', { name: m.name }));
+      return [h('h2', {}, T('{name}: week {week}', { name: m.name, week: p.week })),
+        h('p', {}, T('Due about {date}. WHO recommends eight pregnancy contacts. Your clinic may set different dates.', { date: nice(m.due) })),
+        h('ul', { class: 'list' }, p.visits.map((v) => h('li', { class: 'split' }, h('span', {}, T('By week {week}', { week: v.week })), v === p.next ? h('b', {}, T('{date}, next', { date: nice(v.date) })) : h('span', { class: 'soft' }, nice(v.date))))),
+        h('p', {}, 'At each visit, ask about iron and folic acid, blood pressure, tetanus vaccination, HIV and syphilis tests, and malaria prevention where malaria is common.')];
+    }),
+    kids.map((m) => {
+      const a = E.ageMonths(m.birth, today());
+      return [h('h2', {}, T('{name}: {n} months', { name: m.name, n: a })), h('p', {},
+        a < 6 ? 'Give only breast milk, day and night, with no water or other food. Medicines and ORS are fine when a health worker advises them.'
+          : a < 24 ? 'Keep breastfeeding and give soft, varied foods: beans, egg or fish, vegetables and fruit alongside the staple. Measure the upper arm every month.'
+            : 'Give varied family meals and snacks. Measure the upper arm every month.')];
+    }),
+    h('h2', {}, 'Measure the upper arm'),
+    h('p', {}, 'From 6 months to 5 years, a health worker can show you how to use a MUAC tape. Measure halfway between the left shoulder and elbow, with the arm relaxed.'),
+    h('ul', {}, h('li', {}, 'Below 115 mm: go to a health facility now.'), h('li', {}, '115 to 124 mm: see a health worker today.'), h('li', {}, '125 to 135 mm: at risk. Ask your clinic for feeding advice and measure again in 2 weeks.'), h('li', {}, 'Above 135 mm: keep measuring every month.'), h('li', {}, 'Swelling of both feet: go now, whatever the tape says.')),
+    h('a', { class: 'btn urgent wide', href: '#/check' }, 'Check danger signs'),
+    sourceLine(SOURCES.anc), sourceLine(SOURCES.imnci));
+}
+
+// ---------- 5. Food ----------
+const NUT = { kcal: 'Energy', protein: 'Protein', rich: 'Beans, nuts, eggs, milk or fish', iron: 'Iron', vitA: 'Vitamin A', veg: 'Vegetables and fruit' };
+function food() {
+  show(h('p', {}, t('loading')));
+  const want = state.country;
+  const draw = (d) => { if (location.hash === '#/food' && want === state.country) foodPage(d); };
+  loadData().then(draw, () => draw(null));
+}
+function foodPage(data) {
+  const own = (state.ownPrices[state.country] ??= {});
+  const regions = Object.keys(data?.regions || {});
+  const region = regions.includes(state.region) ? state.region : '';
+  const price = (f) => E.pickPrice(f.id, own, data, region);
+  const out = h('div', { role: 'status' });
+  const money = (v) => `${data?.currency || ''} ${v.toLocaleString('en', { maximumFractionDigits: v < 10 ? 2 : 0 })}`;
+  const run = () => {
+    const prices = Object.fromEntries(FOODS.map((f) => [f.id, price(f)?.p]));
+    const p = E.planFood({ members: state.members, foods: FOODS, prices, budget: Number(state.budget), today: today() });
+    if (!p) {
+      out.replaceChildren(h('p', { class: 'error' }, !E.householdNeeds(state.members, today()).counted ? 'Add at least one person aged 1 year or older on the Family page.' : 'Enter a daily budget above 0 and at least one food price.'));
+      return;
+    }
+    const noVeg = !FOODS.some((f) => f.veg && Number(prices[f.id]) > 0);
+    const low = E.NUTRIENTS.filter((n) => p.coverage[n] < 0.95);
+    out.replaceChildren(...[
+      h('h2', {}, T(p.counted === 1 ? 'One day for 1 person: {cost}' : 'One day for {n} people: {cost}', { n: p.counted, cost: money(p.cost) })),
+      h('ul', { class: 'list' }, p.items.map((i) => h('li', { class: 'split' }, h('span', {}, FOODS.find((f) => f.id === i.id).name), h('b', {}, `${i.grams >= 1000 ? (i.grams / 1000).toFixed(1) + ' kg' : Math.round(i.grams / 5) * 5 + ' g'} · ${money(i.cost)}`)))),
+      h('h2', {}, 'How much of the need this covers'),
+      ...E.NUTRIENTS.map((n) => {
+        const pct = Math.round(p.coverage[n] * 100);
+        return h('div', { class: 'field' }, h('div', { class: 'split' }, h('span', {}, NUT[n]), h('b', {}, `${pct}%`)), h('progress', { max: 100, value: Math.min(100, pct), 'aria-label': NUT[n] }));
+      }),
+      noVeg && h('p', { class: 'panel yellow' }, 'We have no vegetable or fruit prices for this place, so the plan leaves them out. Add your market\'s prices above and run it again.'),
+      h('p', {}, low.length ? T('This plan falls short on: {list}. Ask your clinic or community health worker about food support, and try prices from another market.', { list: low.map((n) => T(NUT[n])).join('; ') }) : 'This plan meets the targets we track.'),
+      h('p', {}, 'Cook the beans or fish together with the vegetables and serve with the staple. Give young children and pregnant women their share of beans, eggs, milk or fish first.'),
+      p.skipped > 0 && h('p', { class: 'soft' }, 'Babies under 1 year are not counted. They need breast milk and, from 6 months, soft foods chosen for their age.'),
+      state.members.some((m) => m.kind === 'pregnant') && h('p', { class: 'soft' }, 'Food alone rarely gives enough iron in pregnancy. Keep taking the iron and folic acid from your clinic.')].filter(Boolean));
+  };
+  show(h('h1', {}, 'Eat well on your budget'),
+    h('p', {}, 'sitawiAfya finds the mix of foods that best meets your family\'s needs for the money you have.'),
+    countryPicker(food),
+    regions.length > 0 && field('Use market prices from', h('select', { id: 'priceregion', onchange: (e) => { state.region = e.target.value; save(); food(); } }, h('option', { value: '' }, T('Average for {place}', { place: place().name })), regions.map((r) => h('option', { value: r, selected: r === region }, raw(r))))),
+    !data && h('p', { class: 'error' }, 'Market prices could not load. Connect once to save them, or type your own prices below.'),
+    field(data ? T('Food budget for one day ({cur})', { cur: data.currency }) : 'Food budget for one day', h('input', { id: 'budget', type: 'number', min: 1, inputmode: 'decimal', value: state.budget, oninput: (e) => { state.budget = e.target.value; save(); } })),
+    h('details', {}, h('summary', {}, 'See or change food prices per kg'),
+      h('p', {}, 'Type the price at your market to replace ours. Clear any food you cannot get.'),
+      FOODS.map((f) => {
+        const x = price(f);
+        const about = !x ? 'No price yet' : x.from === 'own' ? 'Your price' : T(x.w ? '{place}, {month}, wholesale: shops charge more' : '{place}, {month}', { place: x.from === 'region' ? region : place().name, month: monthName(x.m) });
+        const note = h('span', { class: 'soft' }, about);
+        return h('label', { class: 'price' }, h('span', {}, f.name, h('br'), note), h('input', { id: 'p-' + f.id, type: 'number', min: 0, inputmode: 'decimal', value: x?.p ?? '', oninput: (e) => { own[f.id] = e.target.value; note.textContent = T('Your price'); save(); } }));
+      }),
+      h('div', { class: 'row' }, btn('Go back to market prices', () => { state.ownPrices[state.country] = {}; save(); food(); }))),
+    data && h('p', { class: 'soft' }, T('Prices: World Food Programme, newest month {month}. They are typical market prices and yours may differ.', { month: monthName(data.newest) }),
+      state.country === 'ke' && ' In Kenya most of these markets are in northern and coastal counties.',
+      Object.values(data.national).every((x) => x.w) && ' These are wholesale prices, so shops will charge more.'),
+    h('div', { class: 'row' }, btn('Make a food plan', run, 'primary wide')), out,
+    h('p', { class: 'soft' }, 'A planning guide, not a medical diet. Weights are for raw, edible food, so buy extra for peel and bones. People with diabetes, kidney disease or allergies need individual advice. Nutrition values: USDA FoodData Central.'));
+}
+
+// ---------- 6. Home environment ----------
+function house() {
+  const out = h('div', { role: 'status' });
+  const draw = () => {
+    const acts = E.homeActions(state.house, HOME, state.members, today());
+    const done = HOME.every((q) => state.house[q.id]);
+    out.replaceChildren(...(acts.length ? [h('h2', {}, 'Fix these first'), h('ol', {}, acts.map((a) => h('li', {}, h('b', {}, a.fix), h('p', {}, a.how))))]
+      : done ? [h('p', { class: 'panel green' }, 'Your home has the main protections in place. Check again when the season changes.')] : []));
+  };
+  const option = (q, v, label) => h('label', { class: 'pick' }, h('input', { type: 'radio', name: q.id, value: v, checked: state.house[q.id] === v, onchange: () => { state.house[q.id] = v; save(); draw(); } }), label);
+  draw();
+  show(h('h1', {}, 'Make your home healthier'),
+    HOME.map((q) => h('fieldset', {}, h('legend', {}, q.q), h('div', { class: 'row' }, option(q, 'yes', 'Yes'), option(q, 'no', 'No')))), out);
+}
+
+// ---------- Family ----------
+function family() {
+  const KINDS = { woman: 'Woman', man: 'Man', pregnant: 'Pregnant woman', child: 'Child or teenager (under 18)' };
+  const name = h('input', { id: 'name', maxlength: 40, autocomplete: 'off' });
+  const kind = h('select', { id: 'kind', onchange: () => draw() }, Object.entries(KINDS).map(([v, x]) => h('option', { value: v }, x)));
+  const birth = h('input', { id: 'birth', type: 'date', max: today() });
+  const due = h('input', { id: 'due', type: 'date' }), lmp = h('input', { id: 'lmp', type: 'date', max: today() });
+  const extra = h('div'), error = h('p', { class: 'error', role: 'alert' });
+  const draw = () => extra.replaceChildren(...(kind.value === 'child' ? [field('Date of birth', birth)] : kind.value === 'pregnant' ? [field('Due date from the clinic', due), field('Or first day of the last period', lmp)] : []));
+  const add = () => {
+    const m = { id: Date.now().toString(36), name: name.value.trim(), kind: kind.value };
+    if (!m.name) { error.textContent = T('Enter a name or nickname.'); return; }
+    if (m.kind === 'child') {
+      m.birth = birth.value;
+      const a = E.ageMonths(m.birth, today());
+      if (a === null || a >= 216) { error.textContent = T('Enter a date of birth for someone under 18.'); return; }
+    }
+    if (m.kind === 'pregnant') {
+      m.due = due.value || E.dueFromLastPeriod(lmp.value);
+      if (!m.due || !E.pregnancy(m.due, today())) { error.textContent = T('Enter a due date, or the first day of the last period, for a current pregnancy.'); return; }
+    }
+    state.members.push(m); save(); family(); refocus();
+  };
+  show(h('h1', {}, 'Your family'),
+    state.members.length ? h('ul', { class: 'list' }, state.members.map((m) => h('li', { class: 'split' }, h('span', {}, h('b', {}, raw(m.name)), ` ${T(KINDS[m.kind])}${m.birth ? T(', born {date}', { date: nice(m.birth) }) : ''}${m.due ? T(', due {date}', { date: nice(m.due) }) : ''}`),
+      btn('Remove', () => { if (confirm(T('Remove {name}?', { name: m.name }))) { state.members = state.members.filter((x) => x !== m); save(); family(); } })))) : null,
+    h('h2', {}, 'Add a person'), field('Name or nickname', name), field('This person is a', kind), extra, error, btn('Add to family', add, 'primary wide'),
+    h('h2', {}, 'Your privacy'),
+    h('p', {}, 'Everything you enter stays in this browser. sitawiAfya has no account and sends nothing to a server. Anyone who can open this phone can see it.'),
+    btn('Delete all my data', () => { if (confirm(T('Delete everything saved in sitawiAfya on this device?'))) { const lang = state.lang; state = { ...blank(), lang }; localStorage.removeItem(KEY); localStorage.removeItem(OLD_KEY); family(); } }, 'danger'));
+}
+
+// ---------- Routing ----------
+const ROUTES = { '': home, check, learn, care, mother, food, house, family };
+const chrome = (route) => {
+  document.documentElement.lang = state.lang;
+  document.getElementById('lang').textContent = t('other');
+  const banner = document.getElementById('banner');
+  banner.hidden = !TEST_VERSION;
+  banner.textContent = t('banner');
+  document.getElementById('nav').replaceChildren(...['', 'check', 'learn', 'care', 'family'].map((x) => h('a', { href: '#/' + x, 'aria-current': x === route ? 'page' : null }, t(x || 'home'))));
+};
+const go = () => {
+  const route = location.hash.replace(/^#\/?/, '');
+  const view = Object.hasOwn(ROUTES, route) ? route : '';
+  chrome(view); ROUTES[view](); refocus();
+};
+document.getElementById('lang').addEventListener('click', () => { state.lang = state.lang === 'en' ? 'sw' : 'en'; save(); go(); });
+addEventListener('hashchange', go);
+go();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

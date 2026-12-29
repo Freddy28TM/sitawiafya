@@ -1,0 +1,35 @@
+// Per 100 g raw edible portion. Source: USDA FoodData Central, SR Legacy (fdc = record id).
+// Prices are not here: they come from data/<country>.json (WFP) or from the user.
+// max = most grams per 2100 kcal of household need, to keep meals varied.
+const f = (id, name, fdc, kcal, protein, iron, vitA, veg, max) => ({ id, name, fdc, kcal, protein, iron, vitA, veg, max });
+export const FOODS = [
+  f('maizeflour', 'Maize flour', 169750, 362, 8.12, 3.45, 0, false, 350),
+  f('maize', 'Maize grain, milled whole', 169750, 362, 8.12, 3.45, 0, false, 350),
+  f('rice', 'White rice', 169756, 365, 7.13, 0.8, 0, false, 300),
+  f('wheat', 'Wheat flour', 169761, 364, 10.3, 1.17, 0, false, 250),
+  f('sorghum', 'Sorghum', 169716, 329, 10.6, 3.36, 0, false, 300),
+  f('millet', 'Millet', 169702, 378, 11, 3.01, 0, false, 300),
+  f('cassava', 'Cassava, fresh', 169985, 160, 1.36, 0.27, 1, false, 400),
+  f('sweetpotato', 'Sweet potato, orange inside', 168482, 86, 1.57, 0.61, 709, false, 300),
+  f('potato', 'Potatoes', 170026, 77, 2.05, 0.81, 0, false, 400),
+  f('plantain', 'Matoke / green banana', 168215, 152, 1.25, 0.75, 0, false, 400),
+  f('beans', 'Dry beans', 175193, 333, 23.6, 8.2, 0, false, 150),
+  f('greengrams', 'Green grams (ndengu)', 174256, 347, 23.9, 6.74, 6, false, 150),
+  f('cowpeas', 'Dry cowpeas (kunde)', 173758, 336, 23.5, 8.27, 3, false, 150),
+  f('pigeonpeas', 'Pigeon peas (mbaazi)', 172436, 343, 21.7, 5.23, 1, false, 150),
+  f('lentils', 'Lentils', 172420, 352, 24.6, 6.51, 2, false, 150),
+  f('soya', 'Soya beans', 174270, 446, 36.5, 15.7, 1, false, 60),
+  f('groundnuts', 'Groundnuts', 172430, 567, 25.8, 4.58, 0, false, 60),
+  f('kale', 'Kale (sukuma wiki)', 168421, 35, 2.92, 1.6, 241, true, 200),
+  f('spinach', 'Spinach', 168462, 23, 2.86, 2.71, 469, true, 200),
+  f('amaranth', 'Amaranth leaves (terere, mchicha, dodo)', 168385, 23, 2.46, 2.32, 146, true, 200),
+  f('cabbage', 'Cabbage', 169975, 25, 1.28, 0.47, 5, true, 200),
+  f('tomato', 'Tomatoes', 170457, 18, 0.88, 0.27, 42, true, 150),
+  f('onion', 'Onions', 170000, 40, 1.1, 0.21, 0, true, 60),
+  f('mango', 'Mango', 169910, 60, 0.82, 0.16, 54, true, 200),
+  f('avocado', 'Avocado', 171705, 160, 2, 0.55, 7, true, 100),
+  f('eggs', 'Eggs (about 18 per kg)', 171287, 143, 12.6, 1.75, 160, false, 100),
+  f('milk', 'Whole milk', 172217, 61, 3.15, 0.03, 46, false, 400),
+  f('fish', 'Small fresh fish (anchovy values)', 174182, 131, 20.4, 3.25, 15, false, 100),
+  f('oil', 'Cooking oil', 171025, 884, 0, 0, 0, false, 35),
+];
