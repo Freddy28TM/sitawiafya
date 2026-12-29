@@ -35,7 +35,31 @@ export const DETAILS = {
   '002985': { find: 'muiga catholic', phone: '0723 576 106', s: ['op', 'ip'], ins: ['CIC'], note: 'A Catholic hospital. We could not open its own website, so these details come from CIC. Call to ask about other services.' },
   '000963': { find: '', phone: '0712 275 175', s: [], ins: ['CIC'], note: 'We have not found a service list for this hospital. Call before you travel.' },
   '020212': { find: '', phone: '0718 794 981', s: ['op', 'ip'], ins: ['CIC'], note: 'These details come from CIC. Call to ask about other services.' },
+  // Other counties: read from each hospital's own website or charter, December 2026.
+  'GK-006627': { find: 'makadara pgh', phone: '0722 207 868', s: ['er', 'mat', 'kid', 'surg', 'icu', 'cancer', 'heart', 'xray', 'lab', 'mental', 'physio'], ins: [], site: 'https://cgtrh.go.ke/' },
+  '000437': { find: '', phone: '0713 656 186', s: ['kid', 'surg', 'renal', 'heart', 'xray', 'lab', 'eye', 'dental', 'ent', 'physio', 'hiv'], ins: [], site: 'https://pceachogoriahospital.org/' },
+  '000575': { find: '', phone: '0711 043 120', s: ['er', 'mat', 'kid', 'surg', 'icu', 'renal', 'cancer', 'heart', 'xray', 'lab', 'eye', 'hiv', 'neuro'], ins: [], site: 'https://coptichospitals.com/' },
+  '000964': { find: '', phone: '0722 231 438', s: ['er', 'mat', 'icu', 'renal', 'heart', 'ct', 'mri', 'xray', 'lab', 'dental', 'physio'], ins: [], site: 'https://www.eldorethospital.com/' },
+  '006903': { find: 'gertrude', phone: '0709 529 000', s: ['kid', 'surg', 'icu', 'cancer', 'heart', 'xray', 'lab', 'eye', 'dental', 'ent', 'mental', 'physio', 'neuro'], ins: [], site: 'https://gerties.org/' },
+  'GK-013372': { find: 'jootrh russia', phone: '0733 888 579', s: ['er', 'mat', 'kid', 'surg', 'icu', 'renal', 'cancer', 'heart', 'ct', 'mri', 'xray', 'lab', 'eye', 'dental', 'ent', 'mental', 'physio', 'hiv'], ins: [], site: 'https://jootrh.go.ke/' },
+  '001200': { find: '', phone: '0702 222 222', s: ['mat', 'icu', 'renal', 'heart', 'xray', 'lab', 'dental'], ins: [], site: 'https://karenhospital.org/' },
+  '001185': { find: '', phone: '0709 728 200', s: ['er', 'kid', 'surg', 'icu', 'cancer', 'xray', 'lab', 'dental', 'mental', 'physio'], ins: [], site: 'https://kijabehospital.or.ke/' },
+  '001878': { find: 'pcea', s: ['er', 'mat', 'kid', 'surg', 'renal', 'heart', 'ct', 'mri', 'xray', 'lab', 'eye', 'dental', 'ent', 'physio', 'hiv', 'neuro'], ins: [], site: 'https://pceakikuyuhospital.org/' },
+  'GK-016503': { find: 'kutrrh ku', phone: '0111 138 000', s: ['er', 'kid', 'surg', 'icu', 'renal', 'cancer', 'ct', 'mri', 'xray', 'lab', 'physio'], ins: [], site: 'https://www.kutrrh.go.ke/' },
+  'GK-011575': { find: 'knh', phone: '0709 854 000', s: ['er', 'op', 'ip', 'mat', 'surg', 'icu', 'renal', 'mri'], ins: [], site: 'https://knh.or.ke/' },
+  '000885': { find: '', phone: '0719 073 000', s: ['er', 'mat', 'kid', 'icu', 'renal', 'cancer', 'heart', 'xray', 'lab', 'dental', 'physio', 'hiv'], ins: [], site: 'https://www.materkenya.org/' },
+  '000347': { find: '', s: ['kid', 'surg', 'icu', 'renal', 'heart', 'mri', 'xray', 'lab', 'eye', 'dental', 'ent', 'mental', 'physio'], ins: [], site: 'https://mombasahospital.com/' },
+  '000863': { find: '', phone: '0707 044 115', s: ['er', 'mat', 'kid', 'surg', 'icu', 'renal', 'cancer', 'heart', 'ct', 'mri', 'xray', 'lab', 'dental', 'amb'], ins: [], site: 'https://www.mpshahhospital.org/' },
+  '000569': { find: '', phone: '0734 600 663', s: ['mat', 'kid', 'surg', 'icu', 'heart', 'xray', 'lab', 'dental', 'ent', 'physio', 'amb'], ins: [], site: 'https://pandyahospital.org/' },
+  '000312': { find: 'agc', phone: '0700 499 699', s: ['er', 'mat', 'kid', 'surg', 'icu', 'renal', 'cancer', 'heart', 'xray', 'lab', 'eye', 'dental', 'physio', 'hiv', 'neuro', 'amb'], ins: [], site: 'https://tenwekhosp.org/' },
+  'GK-013517': { name: 'Nakuru County Referral and Teaching Hospital', find: 'pgh nakuru county referral teaching', phone: '0748 225 120', s: ['op', 'ip', 'mat', 'surg', 'renal', 'cancer', 'xray', 'lab', 'dental', 'mental', 'physio', 'hiv'], ins: [], note: 'SHA lists it by its old name, Rift Valley Provincial General Hospital. The phone number is the hospital\'s complaints line.' },
 };
+
+// What the Health Act 2017, First Schedule, says a Level 4 hospital provides. Level 5 and 6 add specialist care.
+export const HEALTH_ACT = 'https://faolex.fao.org/docs/pdf/ken169966.pdf';
+export const EXPECTED = ['op', 'ip', 'mat', 'kid', 'surg', 'xray', 'lab', 'dental'];
+// Single-specialty hospitals do not follow that list: level 4B/4C, or a specialty in the name.
+export const SPECIALIST = (name, level) => /^4[BC]/.test(level) || /\b(eyes?|dental|dialysis|renal|cancer|mental|psychiatr\w*|rehab\w*|orthop\w*|spin\w*|brain|surgical|children|maternity|fertility|imaging|diagnostics?|heart|skin|ent|treatment|specialist|speciali[sz]ed|infectious)\b/i.test(name);
 
 // Licensed for medical insurance in 2026 (class 12). Source: Insurance Regulatory Authority, 30 March 2026.
 export const IRA = 'https://www.ira.go.ke/assets/file/c6d2ff66-licensed-entities-2026.pdf';

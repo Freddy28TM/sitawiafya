@@ -53,6 +53,10 @@ try {
   await cdp('Page.navigate', { url: base });
   await until(text('Our mission') + '&&' + text('Our vision'), 'first visit lands on the welcome page'); await until(`document.querySelector('.logo').naturalWidth>0`, 'official logo loads'); await shot('welcome');
   ok(await js(`document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#banner').offsetHeight>0&&!document.querySelector('nav').offsetHeight`), 'welcome page fits, keeps the test notice and hides the menu');
+  ok(await js(`!document.querySelector('#notice').hidden && document.cookie===''`), 'privacy notice shows and no cookie is set');
+  await js(`[...document.querySelectorAll('#notice button')][0].click()`); ok(await js(`document.querySelector('#notice').hidden && localStorage.getItem('sitawiafya').includes('noticed')`), 'privacy notice stays closed after OK');
+  for (const r of ['privacy', 'terms', 'contact', 'partners']) { await go(r); ok(await js(`document.querySelector('main h1').textContent.length>5&&document.querySelectorAll('#footer a').length===5`), 'page opens: ' + r); await shot(r); }
+  await go('welcome');
   await click('Open the app'); await until(text('What to do next'), 'home opens');
   await js(`location.hash='';location.reload()`); await sleep(500); await until(text('What to do next'), 'next visit goes straight to home');
 
@@ -99,11 +103,15 @@ try {
   await go('house'); await js(`document.querySelector('input[name=water][value=no]').click()`); await until(text('Treat drinking water'), 'home check gives a fix'); await shot('house');
   await go('learn'); await click('False'); await until(text('Correct.'), 'claim answer explained'); await shot('learn');
 
-  for (const r of ['', 'check', 'learn', 'care', 'mother', 'food', 'house', 'family', 'risks', 'cover', 'welcome']) { await go(r); ok(await js('document.documentElement.scrollWidth<=innerWidth'), 'no sideways scroll: ' + (r || 'home')); }
+  for (const r of ['', 'check', 'learn', 'care', 'mother', 'food', 'house', 'family', 'risks', 'cover', 'welcome', 'privacy', 'terms', 'contact', 'partners']) { await go(r); ok(await js('document.documentElement.scrollWidth<=innerWidth'), 'no sideways scroll: ' + (r || 'home')); }
   await go('risks'); await until(text('About 75 cases a year for every 1,000 people at risk in Kenya (2025)'), 'health picture shows the WHO malaria figure');
   ok(await js(`document.querySelector('main .claims li').innerText.includes('Start here')`), 'a gap at home comes first'); await shot('risks');
   await go('cover'); await set('#sha-county', 'Nyeri'); await until(text('Mwai Kibaki Referral Hospital'), 'Nyeri hospitals listed');
   for (const n of ['Tumutumu', 'Mathari', 'muiga', 'kibaki', 'Outspan']) { await set('#sha-search', n); ok(await js(`document.querySelectorAll('.hospitals > li').length===1`), 'finds hospital: ' + n); }
+  await set('#sha-search', ''); await set('#sha-county', 'Kisumu'); await set('#sha-search', 'Ahero'); await js(`document.querySelector('.hospitals details').open=true`);
+  ok(await js(`['Services to expect at this level','KES 20,000','Kisumu County Finance Act'].every(x=>document.querySelector('.hospitals').innerText.includes(x))`), 'another county shows expected services and legal prices'); await shot('kisumu');
+  await set('#sha-county', 'Turkana'); await set('#sha-search', ''); ok(await js(`document.querySelectorAll('.hospitals > li').length>0&&[...document.querySelectorAll('.hospitals > li')].every(l=>/Services|specialist hospital/.test(l.textContent)&&/price/.test(l.textContent))`), 'every hospital has service and price guidance');
+  await set('#sha-county', 'Nyeri'); await set('#sha-search', 'Outspan');
   await js(`document.querySelector('.hospitals details').open=true`); ok(await js(text('KES 3,920 a day').replace('main', '.hospitals')), 'Level 5 SHA rate shown'); await set('#income', '20000'); ok(await js(text('KES 550 a month, or KES 6,600')), 'SHA contribution estimate');
   ok(await js(`!localStorage.getItem('sitawiafya').includes('20000')`), 'income is not saved'); await shot('cover');
   for (const r of ['', 'learn', 'care', 'mother', 'food', 'house', 'family', 'risks', 'cover']) { await go(r); await until(`[...document.querySelectorAll('main img')].length&&[...document.querySelectorAll('main img')].every(i=>i.complete&&i.naturalWidth)`, 'photos load: ' + (r || 'home')); }
@@ -115,12 +123,12 @@ try {
     if (await js('document.documentElement.lang') !== lang) await js(`document.querySelector('#lang').click()`);
     const seen = new Set();
     const grab = async () => { for (const x of await js(`(()=>{const o=[],w=document.createTreeWalker(document.querySelector('main'),4);while(w.nextNode()){const e=w.currentNode.parentElement;if(!e.closest('#region,#sha-county,#priceregion,#country,textarea,[translate=no]'))o.push(w.currentNode.data.trim())}document.querySelectorAll('main [placeholder]').forEach(e=>o.push(e.placeholder));const a=document.querySelector('main textarea');if(a)o.push(...a.value.split('\\n'));return o})()`)) if (/[a-z]{3}/i.test(x)) seen.add(x); };
-    for (const r of ['', 'check', 'learn', 'mother', 'house', 'family', 'care', 'food', 'risks', 'cover', 'welcome']) {
+    for (const r of ['', 'check', 'learn', 'mother', 'house', 'family', 'care', 'food', 'risks', 'cover', 'welcome', 'privacy', 'terms', 'contact', 'partners']) {
       await go(r); await sleep(80);
       if (r === 'learn') await js(`document.querySelectorAll('main .row button').forEach(b=>b.click())`);
       if (r === 'house') await js(`document.querySelectorAll('main input[value=no]').forEach(b=>b.click())`);
       if (r === 'food') { await set('#budget', '60'); await js(`document.querySelector('main .row .primary').click()`); }
-      if (r === 'cover') { await set('#sha-county', 'Nyeri'); await set('#income', '20000'); await js(`document.querySelectorAll('.hospitals details').forEach(d=>d.open=true)`); }
+      if (r === 'cover') { for (const c of ['Kisumu', 'Nairobi', 'Nakuru', 'Makueni', 'Tharaka-Nithi', 'Machakos', 'Kitui', 'Nyeri']) { await set('#sha-county', c); await js(`document.querySelectorAll('.hospitals details').forEach(d=>d.open=true)`); await grab(); } await set('#sha-county', 'Nyeri'); await set('#income', '20000'); await js(`document.querySelectorAll('.hospitals details').forEach(d=>d.open=true)`); }
       await grab();
     }
     for (let i = 0; i < 5; i++) {
@@ -134,7 +142,7 @@ try {
   const sw = await words('sw'); ok((await banner()).startsWith('Toleo la majaribio'), 'test banner shows in Swahili');
   const same = [...sw].filter((x) => en.has(x) && !/^(sitawiAfya|Baba|Juma|<img.*|Malaria|Kenya, \w+ \d{4}|\d+ \w+ \d{4}|[\d.]+ k?g · .*|KES .*|Afya Yangu|CIC|Kenya.*2018 edition|WHO .*)$/.test(x));
   ok(en.size > 200 && same.length === 0, `no English left in Swahili mode (${en.size} texts checked) ` + same.join(' | '));
-  for (const r of ['', 'check', 'learn', 'care', 'mother', 'food', 'house', 'family', 'risks', 'cover', 'welcome']) { await go(r); ok(await js('document.documentElement.scrollWidth<=innerWidth'), 'no sideways scroll in Swahili: ' + (r || 'home')); await shot('sw-' + (r || 'home')); }
+  for (const r of ['', 'check', 'learn', 'care', 'mother', 'food', 'house', 'family', 'risks', 'cover', 'welcome', 'privacy', 'terms', 'contact', 'partners']) { await go(r); ok(await js('document.documentElement.scrollWidth<=innerWidth'), 'no sideways scroll in Swahili: ' + (r || 'home')); await shot('sw-' + (r || 'home')); }
   await go('check');
 
   // Turn the server off completely, then reload. Prices must still be there.

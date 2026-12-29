@@ -87,3 +87,13 @@ nav a[aria-current]{color:var(--teal);font-weight:700}nav a[aria-current] .icon{
 .purpose{display:grid;gap:1rem}.purpose .card{margin:0}.purpose .icon{width:2.2rem;height:2.2rem;color:var(--teal2);margin-bottom:.4rem}
 .meaning{text-align:center;font-weight:600;color:var(--teal);margin:1.4rem 0}
 @media(min-width:48rem){.welcome{margin:0 0 1rem;border-radius:1.2rem}.purpose{grid-template-columns:1fr 1fr}}
+.prices{margin:.3rem 0 .6rem}.prices li{padding:.35rem 0}.prices b{white-space:nowrap}
+#footer{background:var(--teal);color:#fff;text-align:center;padding:2rem 1.25rem;margin-top:2rem}#footer img{width:11rem;height:auto}#footer p{margin:.4rem 0 1rem}#footer .small{font-size:.95rem;opacity:.9;margin:1rem 0 0}
+#footer div{display:flex;flex-wrap:wrap;justify-content:center;gap:.2rem 1.2rem}#footer a{color:#fff;padding:.6rem .2rem}
+.landing #footer img,.landing #footer img+p{display:none}
+#notice{position:fixed;z-index:5;left:.75rem;right:.75rem;bottom:5.2rem;max-width:40rem;margin:auto;display:flex;align-items:center;gap:.8rem;background:#fff;color:var(--ink);border-radius:1rem;padding:.7rem 1rem;box-shadow:0 6px 28px #062e2b55}#notice[hidden]{display:none}#notice p{margin:0;flex:1;font-size:.95rem}#notice .icon{color:var(--teal2);flex:none}#notice .btn{margin:0;flex:none}
+.landing #notice{bottom:.75rem}.noticed #footer{padding-bottom:8rem}
+.reaches{display:grid;gap:.7rem;margin:1rem 0}.reach{display:flex;align-items:center;gap:1rem;background:#fff;border-radius:1rem;padding:1rem;text-decoration:none;color:var(--ink);box-shadow:0 1px 6px #062e2b1f}.reach>span{flex:1;min-width:0;overflow-wrap:anywhere}.reach b,.reach span span{display:block}.reach .icon:first-child{color:var(--teal2);width:2rem;height:2rem}
+.warn{display:flex;gap:.8rem;align-items:center;background:#fdecea;border-radius:1rem;padding:.8rem 1rem;margin:1rem 0}.warn p{margin:0}.warn .icon{color:#b3261e;flex:none}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin:1rem 0}.stats div{background:var(--mint);border-radius:1rem;padding:1rem;text-align:center}.stats b{display:block;font-size:2rem;color:var(--teal)}
+@media(min-width:48rem){.stats{grid-template-columns:repeat(4,1fr)}}

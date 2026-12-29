@@ -68,6 +68,10 @@ Photos in `img/` come from Wikimedia Commons under open licences and were croppe
 
 `familyRisks` in `js/engine.js` orders topics by the family's own answers, then by who is in the family. WHO national figures are shown for context only and do not change the order or the danger-sign check.
 
+## Contact, privacy and terms
+
+Public contact details are in `js/contact.js`; empty ones are hidden. The app sets no cookies and has no analytics: if that ever changes, change the privacy page first. Update `POLICY_DATE` with any change to the privacy page or terms.
+
 ## Hospitals and SHA (Kenya)
 
-Rates, hospital services and insurers are in `js/cover.js`, each with its source. Rates come from Legal Notice 56 of 2025 as amended on 8 May 2026 and were compared with SHA's website. Services come from each hospital's own website. The app does not register anyone: it sends people to SHA's own channels and never asks for ID numbers. Re-run `tools/build_sha.py --download DIR` and re-check `js/cover.js` before each release.
+Rates, hospital services and insurers are in `js/cover.js`, each with its source. Rates come from Legal Notice 56 of 2025 as amended on 8 May 2026 and were compared with SHA's website. Services come from each hospital's own website; where we have none, the app shows what the Health Act 2017 expects of that level and says it is unconfirmed. Prices without SHA are in `js/prices.js`: enacted county Finance Acts and hospital charters only, never drafts. The app does not register anyone: it sends people to SHA's own channels and never asks for ID numbers. Re-run `tools/build_sha.py --download DIR` and re-check `js/cover.js` before each release.

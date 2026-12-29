@@ -179,5 +179,26 @@ test('SHA hospital list covers 47 counties and every detailed hospital is on it'
   const by = new Map(d.hospitals.map((x) => [x[0], x]));
   assert.equal(by.size, d.hospitals.length);
   for (const x of d.hospitals) assert.ok(C.WARD[x[2][0]] && d.pages[x[3]], x.join());
-  for (const [id, v] of Object.entries(C.DETAILS)) { assert.equal(by.get(id)?.[3], 'Nyeri', id); for (const s of v.s) assert.ok(C.SERVICES[s], s); }
+  for (const [id, v] of Object.entries(C.DETAILS)) { assert.ok(by.has(id), id); for (const s of v.s) assert.ok(C.SERVICES[s], s); }
+});
+
+test('prices: right hospitals, sane amounts, official sources', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { pricesFor, PRICE_COUNTIES } = await import('../js/prices.js');
+  const C = await import('../js/cover.js');
+  const { hospitals } = JSON.parse(await readFile(new URL('../data/ke-sha.json', import.meta.url)));
+  const { CIC } = JSON.parse(await readFile(new URL('../data/ke-insurers.json', import.meta.url)));
+  const by = new Map(hospitals.map((x) => [x[0], x])), priced = hospitals.filter(pricesFor);
+  assert.ok(priced.length > 40); for (const c of PRICE_COUNTIES) assert.ok(priced.some((x) => x[3] === c), c);
+  for (const x of priced) { assert.equal(x[5], 'g', x[1]); const p = pricesFor(x); assert.match(p.src[1], /^https:\/\/[^/]*\.(go|or)\.ke\//); for (const [n, lo, hi] of p.rows) assert.ok(n && lo >= 0 && lo <= 100000 && (hi === undefined || hi > lo), n); }
+  assert.equal(pricesFor(by.get('GK-013372')), null); assert.equal(pricesFor(by.get('GK-019492')), null); assert.equal(pricesFor(by.get('000487')), null);
+  assert.equal(pricesFor(by.get('GK-014119')).rows[0][1], 150);
+  for (const [id, tel] of Object.entries(CIC)) { assert.ok(by.has(id), id); assert.match(tel, /^$|^0\d{2,3} \d{3} \d{3,4}$/); }
+  assert.ok(C.SPECIALIST('City Eye Hospital', '4') && C.SPECIALIST('X', '4B') && !C.SPECIALIST('Ahero Sub-County Hospital', '4'));
+});
+
+test('contact details are complete links or empty', async () => {
+  const { CONTACT } = await import('../js/contact.js');
+  for (const k of ['facebook', 'instagram', 'x', 'tiktok']) assert.match(CONTACT[k], /^$|^https:\/\/\S+$/, k);
+  assert.match(CONTACT.email, /^$|^[^@\s]+@[^@\s]+\.\w+$/); for (const k of ['phone', 'whatsapp']) assert.match(CONTACT[k], /^$|^(\+254|0)[\d ]{9,12}$/, k);
 });
