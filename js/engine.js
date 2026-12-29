@@ -181,6 +181,9 @@ export function distanceKm(lat1, lon1, lat2, lon2) {
   return 12742 * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
+// SHA contribution: 2.75% of monthly income, at least KES 300 a month.
+export const shaMonthly = (income) => (Number.isFinite(income) && income >= 0 ? Math.max(300, Math.round(income * 0.0275)) : null);
+
 // Price for one food: the user's own, then their region, then the country. null = no price known.
 export function pickPrice(id, own, data, region) {
   if (own?.[id] !== undefined) return { p: own[id], from: 'own' };

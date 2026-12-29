@@ -3,6 +3,7 @@ import { SOURCES, GROUPS, SIGNS, DERIVED, ADVICE, TIPS, CLAIMS, HOME, RISKS } fr
 import { FOODS } from './foods.js';
 import { UI } from './i18n.js';
 import { SW } from './swahili.js';
+import * as C from './cover.js';
 import { icon } from './icons.js';
 import { CREDITS } from './photos.js';
 import { COUNTRIES, CHECKED } from './countries.js';
@@ -12,7 +13,7 @@ const TEST_VERSION = true;
 
 // ---------- State: stays on this device only ----------
 const KEY = 'sitawiafya', OLD_KEY = 'afya-sita'; // OLD_KEY: data saved before the app was renamed
-const blank = () => ({ lang: 'en', members: [], house: {}, country: 'ke', region: '', ownPrices: {}, budget: '', contacts: { ambulance: '', clinic: '', driver: '' }, last: null });
+const blank = () => ({ lang: 'en', members: [], house: {}, country: 'ke', region: '', shaCounty: '', ownPrices: {}, budget: '', contacts: { ambulance: '', clinic: '', driver: '' }, last: null });
 let state = blank();
 try { state = { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY) || '{}') }; } catch { /* unreadable data: start clean */ }
 if (!COUNTRIES[state.country]) state.country = 'ke';
@@ -67,6 +68,22 @@ const pageHead = (name, title, sub) => h('div', { class: 'hero' }, photo(name), 
 const refocus = () => { scrollTo(0, 0); main.focus({ preventScroll: true }); };
 const sourceLine = (s) => h('p', { class: 'soft' }, t('source') + ': ', s.url ? h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.name) : s.name);
 
+// ---------- Welcome: the first page people see. After "Open the app" the address opens Home directly. ----------
+function welcome() {
+  const enter = () => { state.welcomed = true; save(); };
+  show(h('div', { class: 'welcome' }, photo('land'), h('div', {},
+    h('h1', {}, h('img', { class: 'logo', src: 'brand/sitawiafya-logo-dark.svg', alt: 'sitawiAfya' })),
+    h('p', { class: 'lead' }, 'Family health, anywhere.'),
+    h('p', {}, 'Free health help for families in Kenya, Uganda, Tanzania and Rwanda. It works even without internet.'),
+    h('a', { class: 'btn gold wide', href: '#/home', onclick: enter }, 'Open the app'),
+    h('a', { class: 'btn urgent wide', href: '#/check', onclick: enter }, icon('alert'), t('emergency')))),
+  h('div', { class: 'purpose' },
+    h('section', { class: 'card' }, icon('family'), h('h2', {}, 'Our mission'), h('p', {}, 'To give every family clear, trusted health guidance in their own language, so they can spot danger early, reach care faster, eat well and keep a healthy home.')),
+    h('section', { class: 'card' }, icon('check'), h('h2', {}, 'Our vision'), h('p', {}, 'An Africa where every family can thrive in good health, wherever they live and whatever they earn.'))),
+  h('p', { class: 'meaning' }, 'In Swahili, sitawi means to thrive and afya means health.'),
+  h('p', { class: 'soft' }, t('notDoctor')));
+}
+
 // ---------- Home ----------
 function tasks() {
   const out = [];
@@ -95,6 +112,7 @@ function home() {
     h('h2', {}, t('next')),
     list.length ? h('ul', { class: 'list todo' }, list.map(([x, to]) => h('li', {}, h('a', { href: to }, icon(to === '#/house' ? 'home' : 'calendar'), h('span', {}, x), icon('go'))))) : h('p', { class: 'soft' }, t('noTasks')),
     h('a', { class: 'feature', href: '#/risks' }, icon('chart'), h('span', {}, h('b', {}, t('risks')), h('span', {}, T('What matters most for your family in {place}', { place: place().name }))), icon('go')),
+    state.country === 'ke' && coverLink(),
     h('h2', { class: 'bare' }, t('all')),
     h('div', { class: 'tiles' },
       tile('family', 'plate', ['Add the people you care for', 'Ongeza watu unaowahudumia']),
@@ -104,9 +122,12 @@ function home() {
       tile('learn', 'nets', ['Test common health claims', 'Pima madai ya kiafya']),
       tile('care', 'nurse', ['Clinic note, numbers and transport', 'Ujumbe wa kliniki, namba na usafiri'])),
     h('p', { class: 'soft' }, t('notDoctor')),
+    h('p', {}, h('a', { href: '#/welcome' }, 'About sitawiAfya: our mission and vision')),
     h('details', { class: 'soft' }, h('summary', {}, 'Photo credits'), h('ul', { translate: 'no' }, CREDITS.map(([what, by, lic, url]) => h('li', {}, h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, raw(what)), raw(`: ${by}, ${lic}`))))),
   );
 }
+
+const coverLink = () => h('a', { class: 'feature', href: '#/cover' }, icon('cover'), h('span', {}, h('b', {}, t('cover')), h('span', {}, 'Find a hospital, see what SHA pays, and register')), icon('go'));
 
 // ---------- 1. Detection ----------
 function check() {
@@ -245,7 +266,7 @@ function care() {
     h('h2', {}, 'Emergency numbers'), countryPicker(care),
     h('ul', { class: 'list' }, [[place().ambulance.number, T('Ambulance. {note}', { note: T(place().ambulance.note) })], ...place().others].map(([n, x]) => h('li', { class: 'split' }, h('span', {}, x), h('a', { class: 'btn', href: tel(n) }, n)))),
     h('p', { class: 'soft' }, T('Numbers last checked {date}. Test them with your clinic before you need them.', { date: nice(CHECKED) })),
-    place().cover && [h('h2', {}, place().cover.title), h('ul', {}, place().cover.points.map((x) => h('li', {}, x)))],
+    place().cover && [h('h2', {}, place().cover.title), h('ul', {}, place().cover.points.map((x) => h('li', {}, x))), coverLink()],
     h('h2', {}, 'Hospitals and clinics'), facilities(),
     h('h2', {}, 'Your own numbers'), h('p', { class: 'soft' }, 'Ask your clinic for its number and save it here.'),
     contact('ambulance', 'Local ambulance or taxi'), contact('clinic', 'Nearest clinic'), contact('driver', 'Driver or neighbour with transport'),
@@ -425,6 +446,80 @@ function riskPage(health) {
     h('p', { class: 'soft' }, h('a', { href: 'https://www.who.int/data/gho', target: '_blank', rel: 'noopener noreferrer' }, 'Figures: World Health Organization, Global Health Observatory.')));
 }
 
+// ---------- Hospitals, SHA rates and registration (Kenya) ----------
+let shaList = null;
+const kes = (n) => raw('KES ' + n.toLocaleString('en'));
+const ext = (href, label, cls) => h('a', { href, class: cls, target: '_blank', rel: 'noopener noreferrer' }, label);
+function cover() {
+  show(h('p', {}, t('loading')));
+  shaList ??= fetch('data/ke-sha.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(() => { shaList = null; return null; });
+  shaList.then((d) => { if (location.hash === '#/cover') coverPage(d); });
+}
+function hospitalCard(x) {
+  const [id, listed, level, county, sub, owner, beds] = x, d = C.DETAILS[id], name = d?.name || listed;
+  const OWNER = { g: 'Public', p: 'Private', f: 'Faith-based', n: 'Charity' };
+  return h('li', {}, h('details', {}, h('summary', {}, h('span', {}, h('b', { translate: 'no' }, raw(name)),
+    h('span', { class: 'soft' }, [T('Level {n}', { n: level }), OWNER[owner] && T(OWNER[owner]), sub].filter(Boolean).join(' · ')))),
+  h('p', {}, T('SHA pays this hospital up to {x} a day for a general ward bed.', { x: 'KES ' + C.WARD[level[0]].toLocaleString('en') })),
+  d?.s.length > 0 && [h('b', {}, 'Services'), h('ul', { class: 'chips' }, d.s.map((k) => h('li', {}, C.SERVICES[k])))],
+  d?.ins.length > 0 && h('p', {}, T('Also on the 2026 hospital list of: {x}. Ask if your own plan is accepted.', { x: d.ins.join(', ') })),
+  d?.note && h('p', {}, d.note),
+  !d && h('p', {}, 'We have not collected services for this hospital yet. Call or ask before you travel.'),
+  beds > 0 && h('p', { class: 'soft' }, T('{n} beds, by SHA\'s list', { n: beds })),
+  h('div', { class: 'row' }, d?.phone && h('a', { class: 'btn', href: tel(d.phone) }, `${T('Call')} ${d.phone}`),
+    ext('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${name}, ${county}, Kenya`), 'Map', 'btn'), d?.site && ext(d.site, 'Website', 'btn'))));
+}
+function coverPage(d) {
+  const list = h('ul', { class: 'list hospitals' }), status = h('p', { class: 'soft', role: 'status' }), more = h('p', { class: 'soft' });
+  const search = h('input', { type: 'search', id: 'sha-search', placeholder: 'For example: Tumutumu, Outspan, Karatina', oninput: () => draw() });
+  const county = h('select', { id: 'sha-county', onchange: (e) => { state.shaCounty = e.target.value; save(); draw(); } }, h('option', { value: '' }, 'Choose'),
+    Object.keys(d?.pages || {}).map((c) => h('option', { value: c, selected: c === state.shaCounty }, raw(c))));
+  const draw = () => {
+    const w = search.value.trim().toLowerCase(), c = county.value;
+    more.replaceChildren(...(c ? [ext(`https://www.sha.go.ke/${d.pages[c]}/`, 'See clinics and dispensaries on SHA\'s own list')] : []));
+    if (!w && !c) { list.replaceChildren(); status.textContent = ''; return; }
+    const words = w.split(/\s+/).filter(Boolean);
+    const hits = d.hospitals.filter((x) => { const k = C.DETAILS[x[0]], hay = `${x[1]} ${x[4]} ${k?.name || ''} ${k?.find || ''}`.toLowerCase(); return (!c || x[3] === c) && words.every((y) => hay.includes(y)); })
+      .sort((a, b) => !!C.DETAILS[b[0]] - !!C.DETAILS[a[0]]);
+    status.textContent = hits.length > 40 ? T('Showing 40 of {n}. Type a name to narrow the list.', { n: hits.length }) : T('{n} found', { n: hits.length });
+    list.replaceChildren(...hits.slice(0, 40).map(hospitalCard));
+  };
+  const income = h('input', { id: 'income', type: 'number', min: 0, inputmode: 'numeric', oninput: () => {
+    const m = income.value === '' ? null : E.shaMonthly(Number(income.value));
+    fee.textContent = m === null ? '' : T('About KES {m} a month, or KES {y} a year.', { m: m.toLocaleString('en'), y: (m * 12).toLocaleString('en') });
+  } });
+  const fee = h('p', { role: 'status', id: 'fee' });
+  show(pageHead('nurse', 'Hospitals and SHA in Kenya', 'Find a hospital, see what SHA pays, and register'),
+    h('h2', {}, 'Find a hospital on SHA\'s list'),
+    d ? [field('County', county), field('Search', search), status, list, more,
+      h('p', { class: 'soft' }, T('Level 4 to 6 hospitals from SHA\'s website, read on {date}. Being listed does not mean every service is covered. Ask the SHA desk before treatment.', { date: nice(d.checked) }))]
+      : h('p', { class: 'error' }, 'The hospital list could not load. Connect to the internet once to save it on this phone.'),
+    h('h2', {}, 'What SHA pays the hospital'),
+    h('p', {}, 'SHA pays a fixed amount, the same for public, mission and private hospitals of the same level. If the hospital charges more, you may have to pay the difference. Ask for the full price in writing first.'),
+    h('ul', { class: 'list' }, Object.entries(C.WARD).map(([l, n]) => h('li', { class: 'split' }, h('span', {}, T('Ward bed for one day, Level {n}', { n: l })), h('b', {}, kes(n)))),
+      C.RATES.map(([what, n, note]) => h('li', { class: 'split' }, h('span', {}, what, note && [h('br'), h('span', { class: 'soft' }, note)]), h('b', {}, kes(n))))),
+    h('ul', {}, ['Emergencies: the first 24 hours of listed emergency care are covered for all residents, registered or not.', 'Birth at a Level 2 or 3 facility is free if you are registered.', 'Hospital care at Level 4 to 6 needs your SHA contributions to be paid up.', 'Private rooms are not covered. Ward days are limited to 180 a year for each household.'].map((x) => h('li', {}, x))),
+    h('p', { class: 'soft' }, t('source') + ': ', ext(C.LAW.url, C.LAW.name), '. ', ext(C.SHA_RATES, 'All rates on SHA\'s website')),
+    h('h2', {}, 'Without paid-up SHA'),
+    h('p', {}, 'Most hospitals do not publish their prices, so ask first. As an example, Kenyatta National Hospital in Nairobi asks for these deposits before a final bill:'),
+    h('ul', { class: 'list' }, [['Admission, medical', 12000], ['Admission, surgery', 30000], ['Normal birth', 12000], ['Caesarean birth', 30000]].map(([x, n]) => h('li', { class: 'split' }, h('span', {}, x), h('b', {}, kes(n))))),
+    h('p', { class: 'soft' }, t('source') + ': ', ext('https://knh.or.ke/wp-content/uploads/2026/11/Service-Delivery-Charter-2026-English.pdf', 'Kenyatta National Hospital service charter, May 2026')),
+    h('h2', {}, 'Register for SHA'),
+    h('p', {}, 'You register with SHA itself, not in this app. sitawiAfya never asks for your ID number, PIN or money.'),
+    h('ol', {}, ['Have ready: your national ID, and a birth certificate for each child. Refugees and foreign residents use their refugee or alien ID.', 'Dial *147# on your phone, or open Afya Yangu, and follow the steps.', 'If you have no salary, answer the household questions on Afya Yangu. They set what you pay.', 'Add your husband, wife and children, then check that each name appears.', 'Pay through SHA, then check your status before you need care.'].map((x) => h('li', {}, x))),
+    h('div', { class: 'row' }, h('a', { class: 'btn primary', href: 'tel:*147%23' }, 'Dial *147#'), ext('https://afyayangu.go.ke/', 'Open Afya Yangu', 'btn'), h('a', { class: 'btn', href: tel('0800720601') }, 'Call SHA free: 0800 720 601')),
+    h('p', {}, 'Need help? Go to a Huduma Centre or SHA office with your ID, or ask a community health promoter. If you cannot pay for the year at once, ask about Lipa SHA Pole Pole.'),
+    field('Your household\'s income in a month (KES)', income), fee,
+    h('p', { class: 'soft' }, 'An estimate: 2.75% of income, at least KES 300 a month. SHA sets the real amount. What you type here is not saved or sent. ', ext('https://www.sha.go.ke/premium-rates/', 'SHA contribution rules')),
+    h('h2', {}, 'Private insurance'),
+    h('p', {}, 'Private cover is extra: SHA is still required. Buy only from a licensed company or agent. These companies are licensed for medical insurance in 2026, in alphabetical order. We are not paid by any of them.'),
+    h('ul', { class: 'chips', translate: 'no' }, C.INSURERS.map(([n, url]) => h('li', {}, ext(url, raw(n))))),
+    h('p', { class: 'soft' }, 'Also licensed: ', h('span', { translate: 'no' }, raw(C.OTHER_INSURERS)), '. ', ext(C.IRA, 'Check the regulator\'s list')),
+    h('b', {}, 'Ask before you pay'),
+    h('ul', {}, ['Which hospitals near me accept this exact plan?', 'How long must I wait before birth, surgery or an existing illness is covered?', 'What is the yearly limit, and what do I pay each visit?'].map((x) => h('li', {}, x))));
+  if (d) draw();
+}
+
 // ---------- Family ----------
 function family() {
   const KINDS = { woman: 'Woman', man: 'Man', pregnant: 'Pregnant woman', child: 'Child or teenager (under 18)' };
@@ -458,7 +553,7 @@ function family() {
 }
 
 // ---------- Routing ----------
-const ROUTES = { '': home, check, learn, care, mother, food, house, family, risks };
+const ROUTES = { '': home, home, welcome, check, learn, care, mother, food, house, family, risks, cover };
 const chrome = (route) => {
   document.documentElement.lang = state.lang;
   document.getElementById('lang').textContent = t('other');
@@ -469,7 +564,9 @@ const chrome = (route) => {
 };
 const go = () => {
   const route = location.hash.replace(/^#\/?/, '');
-  const view = Object.hasOwn(ROUTES, route) ? route : '';
+  let view = Object.hasOwn(ROUTES, route) && route !== 'home' ? route : '';
+  if (!route && !state.welcomed && !state.members.length && !state.last) view = 'welcome';
+  document.body.classList.toggle('landing', view === 'welcome');
   chrome(view); ROUTES[view](); refocus();
 };
 document.getElementById('lang').addEventListener('click', () => { state.lang = state.lang === 'en' ? 'sw' : 'en'; save(); go(); });

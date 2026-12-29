@@ -166,3 +166,18 @@ test('every country has sourced, plausible health figures', async () => {
     for (const [f, p] of Object.entries(d.national)) if (p.c !== undefined) assert.ok(p.r >= 3, `${c} ${f}: yearly change needs 3 regions`);
   }
 });
+
+test('SHA contribution: 2.75% with a KES 300 minimum', () => {
+  assert.equal(E.shaMonthly(20000), 550); assert.equal(E.shaMonthly(0), 300); assert.equal(E.shaMonthly(10909), 300); assert.equal(E.shaMonthly(-5), null); assert.equal(E.shaMonthly(NaN), null);
+});
+
+test('SHA hospital list covers 47 counties and every detailed hospital is on it', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const C = await import('../js/cover.js');
+  const d = JSON.parse(await readFile(new URL('../data/ke-sha.json', import.meta.url)));
+  assert.equal(Object.keys(d.pages).length, 47);
+  const by = new Map(d.hospitals.map((x) => [x[0], x]));
+  assert.equal(by.size, d.hospitals.length);
+  for (const x of d.hospitals) assert.ok(C.WARD[x[2][0]] && d.pages[x[3]], x.join());
+  for (const [id, v] of Object.entries(C.DETAILS)) { assert.equal(by.get(id)?.[3], 'Nyeri', id); for (const s of v.s) assert.ok(C.SERVICES[s], s); }
+});

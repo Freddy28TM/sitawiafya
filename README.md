@@ -67,3 +67,7 @@ Photos in `img/` come from Wikimedia Commons under open licences and were croppe
 ## Health picture
 
 `familyRisks` in `js/engine.js` orders topics by the family's own answers, then by who is in the family. WHO national figures are shown for context only and do not change the order or the danger-sign check.
+
+## Hospitals and SHA (Kenya)
+
+Rates, hospital services and insurers are in `js/cover.js`, each with its source. Rates come from Legal Notice 56 of 2025 as amended on 8 May 2026 and were compared with SHA's website. Services come from each hospital's own website. The app does not register anyone: it sends people to SHA's own channels and never asks for ID numbers. Re-run `tools/build_sha.py --download DIR` and re-check `js/cover.js` before each release.
